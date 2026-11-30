@@ -35,6 +35,9 @@ public class DataSeeder implements CommandLineRunner {
     private static final String UID_CUADRILLA_1 = "demo-cuadrilla-01";
     private static final String UID_ADMIN_1 = "demo-admin-01";
 
+    private static final String S3_BASE_URL =
+            "https://jamap-incidencias-merida-jj.s3.us-east-1.amazonaws.com";
+
     private final UsuarioRepository usuarioRepository;
     private final IncidenciaRepository incidenciaRepository;
 
@@ -48,6 +51,51 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) {
         seedUsuarios();
         seedIncidencias();
+        migrarPlaceholdersAS3();
+    }
+
+    private static String s3ImageUrlFor(TipoIncidencia tipo) {
+        return switch (tipo) {
+            case FUGA_VIA_PUBLICA -> S3_BASE_URL + "/fuga-via-publica.jpg";
+            case FUGA_TOMA_DOMICILIARIA -> S3_BASE_URL + "/fuga-toma-domiciliaria.jpg";
+            case SIN_SERVICIO -> S3_BASE_URL + "/sin-servicio.jpg";
+            case BAJA_PRESION -> S3_BASE_URL + "/baja-presion.jpg";
+        };
+    }
+
+    /**
+     * Reemplaza automaticamente cualquier URL placeholder previa en RDS/local
+     * por las imagenes reales hospedadas en Amazon S3.
+     */
+    private void migrarPlaceholdersAS3() {
+        List<Incidencia> todas = incidenciaRepository.findAll();
+        int actualizadas = 0;
+        for (Incidencia inc : todas) {
+            String s3Url = s3ImageUrlFor(inc.getTipo());
+            boolean modificada = false;
+
+            if (inc.getImageUrl() == null || inc.getImageUrl().contains("placehold.co")) {
+                inc.setImageUrl(s3Url);
+                modificada = true;
+            }
+            if (inc.getFotoEvidenciaUrl() != null && inc.getFotoEvidenciaUrl().contains("placehold.co")) {
+                inc.setFotoEvidenciaUrl(s3Url);
+                modificada = true;
+            }
+            for (Reporte rep : inc.getReportes()) {
+                if (rep.getFotoUrl() == null || rep.getFotoUrl().contains("placehold.co")) {
+                    rep.setFotoUrl(s3Url);
+                    modificada = true;
+                }
+            }
+            if (modificada) {
+                actualizadas++;
+            }
+        }
+        if (actualizadas > 0) {
+            incidenciaRepository.saveAll(todas);
+            log.info("DataSeeder: {} incidencias actualizadas con imagenes reales de Amazon S3.", actualizadas);
+        }
     }
 
     private void seedUsuarios() {
@@ -283,13 +331,17 @@ public class DataSeeder implements CommandLineRunner {
         if (estado == EstadoIncidencia.CERRADA) {
             incidencia.setFechaCierre(Instant.now().minus(1, ChronoUnit.DAYS));
         }
+        String defaultS3Url = s3ImageUrlFor(tipo);
         for (Reporte reporte : reportes) {
+            if (reporte.getFotoUrl() == null || reporte.getFotoUrl().contains("placehold.co")) {
+                reporte.setFotoUrl(defaultS3Url);
+            }
             incidencia.agregarReporte(reporte);
         }
-        if (fotoEvidenciaUrl != null && !fotoEvidenciaUrl.isBlank()) {
+        if (fotoEvidenciaUrl != null && !fotoEvidenciaUrl.isBlank() && !fotoEvidenciaUrl.contains("placehold.co")) {
             incidencia.setImageUrl(fotoEvidenciaUrl);
-        } else if (!reportes.isEmpty()) {
-            incidencia.setImageUrl(reportes.getFirst().getFotoUrl());
+        } else {
+            incidencia.setImageUrl(defaultS3Url);
         }
         incidencia.setPrioridad(IncidenciaService.calcularPrioridad(reportes.size(), apertura));
         return incidencia;
