@@ -9,6 +9,7 @@ spring.datasource.password=TU_CONTRASENA_POSTGRES
 # Hibernate actualiza el esquema automaticamente en desarrollo
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=true
+app.seed.enabled=true
 
 # Firebase Admin SDK (se usara a partir de la Fase B4)
 # Ruta al JSON de cuenta de servicio descargado de Firebase Console (nunca subir a Git)

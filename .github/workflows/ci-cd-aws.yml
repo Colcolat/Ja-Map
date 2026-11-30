@@ -1,0 +1,97 @@
+name: CI/CD Backend to AWS EC2
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Build & Run Tests (Java 21)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit and integration tests
+        run: ./gradlew test --no-daemon
+
+  deploy:
+    name: Deploy Docker Container to AWS EC2
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check AWS EC2 secrets
+        id: check_secrets
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          if [ -z "$EC2_HOST" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "EC2_HOST secret not configured yet. Skipping AWS deploy step."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy via SSH to AWS EC2
+        if: steps.check_secrets.outputs.configured == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          SPRING_DATASOURCE_URL: ${{ secrets.SPRING_DATASOURCE_URL }}
+          SPRING_DATASOURCE_USERNAME: ${{ secrets.SPRING_DATASOURCE_USERNAME }}
+          SPRING_DATASOURCE_PASSWORD: ${{ secrets.SPRING_DATASOURCE_PASSWORD }}
+          APP_SEED_ENABLED: ${{ secrets.APP_SEED_ENABLED }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: SPRING_DATASOURCE_URL,SPRING_DATASOURCE_USERNAME,SPRING_DATASOURCE_PASSWORD,APP_SEED_ENABLED
+          script: |
+            set -e
+            if [ ! -d ~/jamap ]; then
+              git clone -b main https://github.com/Colcolat/Ja-Map.git ~/jamap
+            fi
+            cd ~/jamap
+            git fetch origin main
+            git reset --hard origin/main
+
+            docker build -t jamap-api:latest .
+            docker rm -f jamap-api || true
+            docker run -d \
+              --name jamap-api \
+              --restart unless-stopped \
+              -p 8090:8090 \
+              -e SPRING_DATASOURCE_URL="$SPRING_DATASOURCE_URL" \
+              -e SPRING_DATASOURCE_USERNAME="$SPRING_DATASOURCE_USERNAME" \
+              -e SPRING_DATASOURCE_PASSWORD="$SPRING_DATASOURCE_PASSWORD" \
+              -e APP_SEED_ENABLED="${APP_SEED_ENABLED:-true}" \
+              jamap-api:latest
+
+            echo "Waiting for Spring Boot health check..."
+            for i in $(seq 1 30); do
+              if curl -sf http://localhost:8090/api/health; then
+                echo ""
+                echo "Ja'Map backend deployed and healthy!"
+                exit 0
+              fi
+              sleep 2
+            done
+            docker logs --tail 50 jamap-api
+            exit 1

@@ -1,0 +1,13 @@
+.git
+.github
+.gradle
+.idea
+build
+*.iml
+src/main/resources/application-dev.properties
+src/main/resources/application-local.properties
+*firebase*.json
+*service-account*.json
+.env
+.env.*
+.DS_Store
