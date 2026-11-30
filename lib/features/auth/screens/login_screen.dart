@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../../incidencias/screens/incidencias_screen.dart';
 import '../utils/auth_validators.dart';
 import '../widgets/koi_pond_login_widget.dart';
@@ -12,9 +14,10 @@ import 'sign_up_screen.dart';
 /// - Campos con marco ASCII real a ancho completo (`+---[ CORREO ]---+` / `+===[ CORREO ]===+` al enfocar).
 /// - Sin errorText ni validacion regex de complejidad en los campos (solo no vacios).
 /// - Mensaje global unico "Credenciales inválidas" + animacion de fallo del Koi.
-/// - Flujo de exito con CircularProgressIndicator, salto del Koi (surface breach) y Navigator.pushReplacement.
+/// - Flujo de exito (Correo y Google Sign-In) con CircularProgressIndicator, salto del Koi (surface breach) y Navigator.pushReplacement.
 class LoginScreen extends StatefulWidget {
   final Future<void> Function(String email, String password)? onSignIn;
+  final Future<void> Function()? onGoogleSignIn;
   final Future<void> Function(String email)? onSendPasswordReset;
   final WidgetBuilder? homeBuilder;
   final Duration successDelay;
@@ -22,6 +25,7 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     this.onSignIn,
+    this.onGoogleSignIn,
     this.onSendPasswordReset,
     this.homeBuilder,
     this.successDelay = const Duration(milliseconds: 1650),
@@ -150,6 +154,69 @@ class _LoginScreenState extends State<LoginScreen>
       setState(() => _isLoading = false);
       _koiController.trigFail();
       _showInvalidCredentials();
+    }
+  }
+
+  Future<void> _onGoogleLogin() async {
+    FocusScope.of(context).unfocus();
+    _typingDebounce?.cancel();
+    _koiController.setChecking(false);
+    _koiController.setHiding(false);
+
+    setState(() => _isLoading = true);
+
+    try {
+      if (widget.onGoogleSignIn != null) {
+        await widget.onGoogleSignIn!();
+      } else if (kIsWeb) {
+        await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
+      } else {
+        final googleUser = await GoogleSignIn().signIn();
+        if (googleUser == null) {
+          if (mounted) setState(() => _isLoading = false);
+          return;
+        }
+        final googleAuth = await googleUser.authentication;
+        final credential = GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        );
+        await FirebaseAuth.instance.signInWithCredential(credential);
+      }
+
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      // Celebracion con el mismo salto del Koi al autenticarse con Google
+      _koiController.trigSuccess();
+      await Future.delayed(widget.successDelay);
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: widget.homeBuilder ?? (_) => const IncidenciasScreen(),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _koiController.trigFail();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(
+              'No se pudo iniciar sesión con Google',
+              style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600),
+            ),
+            backgroundColor: const Color(0xFF991B1B),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: const BorderSide(color: Color(0xFFF87171)),
+            ),
+          ),
+        );
     }
   }
 
@@ -494,6 +561,70 @@ class _LoginScreenState extends State<LoginScreen>
                                       letterSpacing: 1.2,
                                     ),
                                   ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Row(
+                          children: [
+                            Expanded(
+                              child: _AsciiFullLine(ch: '-', color: _borderIdle),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 10),
+                              child: Text(
+                                'o',
+                                style: TextStyle(
+                                  color: _textMuted,
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: _AsciiFullLine(ch: '-', color: _borderIdle),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 46,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: _cardBg,
+                              foregroundColor: _textLight,
+                              side: const BorderSide(
+                                color: _borderIdle,
+                                width: 1.2,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            onPressed: _isLoading ? null : _onGoogleLogin,
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '[G]',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    color: _accentGold,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                SizedBox(width: 10),
+                                Text(
+                                  'Continuar con Google',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    color: _textLight,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],

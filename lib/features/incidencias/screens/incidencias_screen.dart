@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../auth/screens/login_screen.dart';
+import '../../perfil/screens/settings_screen.dart';
 import '../../../core/widgets/server_unavailable_view.dart';
 import '../models/incidencia_resumen.dart';
 import '../services/incidencia_api_service.dart';
@@ -118,6 +119,18 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
     }
   }
 
+  Future<void> _abrirConfiguracion() async {
+    final urlChanged = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(onSignOut: widget.onSignOut),
+      ),
+    );
+    if (urlChanged == true && mounted) {
+      _recargar();
+    }
+  }
+
   Future<void> _cerrarSesion() async {
     if (widget.onSignOut != null) {
       await widget.onSignOut!();
@@ -163,6 +176,11 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
             tooltip: 'Actualizar',
             icon: const Icon(Icons.refresh_rounded, color: _accentAqua),
             onPressed: _recargar,
+          ),
+          IconButton(
+            tooltip: 'Configuración',
+            icon: const Icon(Icons.settings_rounded, color: _accentAqua),
+            onPressed: _abrirConfiguracion,
           ),
           IconButton(
             tooltip: 'Cerrar sesión',
