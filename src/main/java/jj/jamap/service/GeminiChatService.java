@@ -45,12 +45,12 @@ public class GeminiChatService {
     public GeminiChatService(
             IncidenciaRepository incidenciaRepository,
             @Value("${app.gemini.api-key:}") String apiKey,
-            @Value("${app.gemini.model:gemini-2.5-flash}") String model
+            @Value("${app.gemini.model:gemini-3.5-flash-lite}") String model
     ) {
         this.incidenciaRepository = incidenciaRepository;
         this.restClient = RestClient.builder().build();
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.model = (model == null || model.isBlank()) ? "gemini-2.5-flash" : model.trim();
+        this.model = (model == null || model.isBlank()) ? "gemini-3.5-flash-lite" : model.trim();
     }
 
     @Transactional(readOnly = true)
@@ -178,8 +178,7 @@ public class GeminiChatService {
         payload.put("contents", contents);
         payload.put("generationConfig", Map.of(
                 "temperature", 0.3,
-                "maxOutputTokens", 1024,
-                "thinkingConfig", Map.of("thinkingBudget", 0)
+                "maxOutputTokens", 1200
         ));
         return payload;
     }
