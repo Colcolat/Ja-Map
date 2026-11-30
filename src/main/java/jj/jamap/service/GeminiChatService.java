@@ -178,7 +178,8 @@ public class GeminiChatService {
         payload.put("contents", contents);
         payload.put("generationConfig", Map.of(
                 "temperature", 0.3,
-                "maxOutputTokens", 450
+                "maxOutputTokens", 1024,
+                "thinkingConfig", Map.of("thinkingBudget", 0)
         ));
         return payload;
     }
