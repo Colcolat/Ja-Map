@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  build-and-test:
     name: Build & Run Tests (Java 21)
     runs-on: ubuntu-latest
 
@@ -31,9 +31,23 @@ jobs:
       - name: Run unit and integration tests
         run: ./gradlew test --no-daemon
 
+      - name: Build executable JAR
+        run: |
+          ./gradlew bootJar --no-daemon -x test
+          cp build/libs/*-SNAPSHOT.jar app.jar
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jamap-jar
+          path: |
+            app.jar
+            Dockerfile.runtime
+          retention-days: 1
+
   deploy:
     name: Deploy Docker Container to AWS EC2
-    needs: test
+    needs: build-and-test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
@@ -50,7 +64,25 @@ jobs:
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Deploy via SSH to AWS EC2
+      - name: Download JAR artifact
+        if: steps.check_secrets.outputs.configured == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: jamap-jar
+          path: deploy_bundle
+
+      - name: Copy JAR and Dockerfile to AWS EC2
+        if: steps.check_secrets.outputs.configured == 'true'
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "deploy_bundle/*"
+          strip_components: 1
+          target: "~/jamap-deploy"
+
+      - name: Restart Docker container on AWS EC2
         if: steps.check_secrets.outputs.configured == 'true'
         uses: appleboy/ssh-action@v1.2.0
         env:
@@ -65,14 +97,8 @@ jobs:
           envs: SPRING_DATASOURCE_URL,SPRING_DATASOURCE_USERNAME,SPRING_DATASOURCE_PASSWORD,APP_SEED_ENABLED
           script: |
             set -e
-            if [ ! -d ~/jamap ]; then
-              git clone -b main https://github.com/Colcolat/Ja-Map.git ~/jamap
-            fi
-            cd ~/jamap
-            git fetch origin main
-            git reset --hard origin/main
-
-            docker build -t jamap-api:latest .
+            cd ~/jamap-deploy
+            docker build -f Dockerfile.runtime -t jamap-api:latest .
             docker rm -f jamap-api || true
             docker run -d \
               --name jamap-api \
@@ -93,5 +119,5 @@ jobs:
               fi
               sleep 2
             done
-            docker logs --tail 50 jamap-api
+            docker logs --tail 60 jamap-api
             exit 1

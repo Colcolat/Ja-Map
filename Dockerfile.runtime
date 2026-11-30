@@ -1,0 +1,9 @@
+# Lightweight runtime-only image used by CI/CD (JAR is pre-built on GitHub Actions)
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+
+COPY app.jar /app/app.jar
+
+EXPOSE 8090
+
+ENTRYPOINT ["java", "-Xmx384m", "-Dspring.profiles.active=prod", "-jar", "/app/app.jar"]
