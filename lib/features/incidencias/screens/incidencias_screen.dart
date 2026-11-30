@@ -5,6 +5,8 @@ import '../../auth/screens/login_screen.dart';
 import '../../../core/widgets/server_unavailable_view.dart';
 import '../models/incidencia_resumen.dart';
 import '../services/incidencia_api_service.dart';
+import 'incidencia_detalle_screen.dart';
+import 'incidencia_form_screen.dart';
 
 /// Catalogo profesional de incidencias en estetica oscura estanque/ASCII:
 /// - Tarjetas modernas con Image.network + errorBuilder y badge "Prioridad alta".
@@ -89,6 +91,33 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
     });
   }
 
+  Future<void> _abrirNuevoReporte() async {
+    final created = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => IncidenciaFormScreen(apiService: _apiService),
+      ),
+    );
+    if (created == true && mounted) {
+      _recargar();
+    }
+  }
+
+  Future<void> _abrirDetalle(IncidenciaResumen item) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => IncidenciaDetalleScreen(
+          incidenciaId: item.id,
+          apiService: _apiService,
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      _recargar();
+    }
+  }
+
   Future<void> _cerrarSesion() async {
     if (widget.onSignOut != null) {
       await widget.onSignOut!();
@@ -141,6 +170,20 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
             onPressed: _cerrarSesion,
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: _accentJade,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: _accentAqua, width: 1.2),
+        ),
+        onPressed: _abrirNuevoReporte,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text(
+          'Nuevo reporte',
+          style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.bold),
+        ),
       ),
       body: Column(
         children: [
@@ -305,11 +348,15 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
                   backgroundColor: _cardBg,
                   onRefresh: () async => _recargar(),
                   child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 88),
                     itemCount: incidencias.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 14),
                     itemBuilder: (context, index) {
-                      return _IncidenciaCard(item: incidencias[index]);
+                      final item = incidencias[index];
+                      return _IncidenciaCard(
+                        item: item,
+                        onTap: () => _abrirDetalle(item),
+                      );
                     },
                   ),
                 );
@@ -324,8 +371,9 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
 
 class _IncidenciaCard extends StatelessWidget {
   final IncidenciaResumen item;
+  final VoidCallback onTap;
 
-  const _IncidenciaCard({required this.item});
+  const _IncidenciaCard({required this.item, required this.onTap});
 
   Color _estadoColor(String estado) {
     switch (estado) {
@@ -358,8 +406,10 @@ class _IncidenciaCard extends StatelessWidget {
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Imagen superior desde imageUrl (Supabase Storage / URL publica) con errorBuilder
           SizedBox(
@@ -525,6 +575,7 @@ class _IncidenciaCard extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }
