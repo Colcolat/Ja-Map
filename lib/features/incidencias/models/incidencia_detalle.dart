@@ -1,3 +1,4 @@
+import '../../../core/config/api_config.dart';
 import 'incidencia_resumen.dart';
 
 /// Modelo de un reporte individual devuelto dentro de `GET /api/incidencias/{id}`.
@@ -28,7 +29,7 @@ class ReporteItem {
     return ReporteItem(
       id: (json['id'] as num).toInt(),
       uidCiudadano: json['uidCiudadano'] as String?,
-      fotoUrl: json['fotoUrl'] as String?,
+      fotoUrl: ApiConfig.normalizeImageUrl(json['fotoUrl'] as String?),
       comentario: json['comentario'] as String?,
       direccionCapturada: json['direccionCapturada'] as String?,
       latitud: (json['latitud'] as num?)?.toDouble(),
@@ -92,12 +93,14 @@ class IncidenciaDetalle {
         .map(ReporteItem.fromJson)
         .toList();
 
-    final resolvedImage = (json['imageUrl'] as String?) ??
-        (json['fotoEvidenciaUrl'] as String?) ??
-        reportes
-            .map((r) => r.fotoUrl)
-            .where((u) => u != null && u.trim().isNotEmpty)
-            .firstOrNull;
+    final resolvedImage = ApiConfig.normalizeImageUrl(
+      (json['imageUrl'] as String?) ??
+          (json['fotoEvidenciaUrl'] as String?) ??
+          reportes
+              .map((r) => r.fotoUrl)
+              .where((u) => u != null && u.trim().isNotEmpty)
+              .firstOrNull,
+    );
 
     return IncidenciaDetalle(
       id: (json['id'] as num).toInt(),
@@ -114,7 +117,8 @@ class IncidenciaDetalle {
       costoEstimado: (json['costoEstimado'] as num?)?.toDouble(),
       asignadoA: json['asignadoA'] as String?,
       imageUrl: resolvedImage,
-      fotoEvidenciaUrl: json['fotoEvidenciaUrl'] as String?,
+      fotoEvidenciaUrl:
+          ApiConfig.normalizeImageUrl(json['fotoEvidenciaUrl'] as String?),
       fechaApertura: json['fechaApertura'] != null
           ? DateTime.tryParse(json['fechaApertura'].toString())
           : null,

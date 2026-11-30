@@ -28,4 +28,23 @@ class ApiConfig {
     _overrideBaseUrl =
         cleaned.endsWith('/') ? cleaned.substring(0, cleaned.length - 1) : cleaned;
   }
+
+  /// Convierte URLs S3 de subdominio recien creado (`<bucket>.s3.<region>.amazonaws.com/<key>`)
+  /// a formato path-style (`s3.<region>.amazonaws.com/<bucket>/<key>`) para evitar fallos
+  /// de cache DNS en redes Wi-Fi locales.
+  static String? normalizeImageUrl(String? url) {
+    if (url == null) return null;
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return null;
+    final match = RegExp(
+      r'^https://([a-z0-9-]+)\.s3\.([a-z0-9-]+)\.amazonaws\.com/(.+)$',
+    ).firstMatch(trimmed);
+    if (match != null) {
+      final bucket = match.group(1)!;
+      final region = match.group(2)!;
+      final key = match.group(3)!;
+      return 'https://s3.$region.amazonaws.com/$bucket/$key';
+    }
+    return trimmed;
+  }
 }

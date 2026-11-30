@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jamap_app/core/config/api_config.dart';
 import 'package:jamap_app/features/chat/screens/ai_chat_tab.dart';
 import 'package:jamap_app/features/chat/services/chat_api_service.dart';
 import 'package:jamap_app/features/dashboard/screens/dashboard_tab.dart';
 import 'package:jamap_app/features/home/screens/home_shell_screen.dart';
 import 'package:jamap_app/features/incidencias/models/incidencia_resumen.dart';
-import 'package:jamap_app/features/incidencias/screens/incidencias_screen.dart';
 import 'package:jamap_app/features/incidencias/services/incidencia_api_service.dart';
 
 class _StubIncidenciaApi extends IncidenciaApiService {
@@ -119,16 +119,34 @@ void main() {
     );
   });
 
-  testWidgets('IncidenciasScreen incluye boton de busqueda por voz',
+  testWidgets('AiChatTab incluye boton de dictado por voz en español',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: IncidenciasScreen(apiService: _StubIncidenciaApi(sample)),
+        home: Scaffold(
+          body: AiChatTab(chatApiService: _StubChatApi()),
+        ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.byTooltip('Búsqueda por voz'), findsOneWidget);
+    expect(find.byTooltip('Hablar con Ja’Map AI'), findsOneWidget);
+  });
+
+  test('ApiConfig.normalizeImageUrl convierte subdominio S3 a formato path-style',
+      () {
+    expect(
+      ApiConfig.normalizeImageUrl(
+        'https://jamap-incidencias-merida-jj.s3.us-east-1.amazonaws.com/fuga-via-publica.jpg',
+      ),
+      'https://s3.us-east-1.amazonaws.com/jamap-incidencias-merida-jj/fuga-via-publica.jpg',
+    );
+    expect(
+      ApiConfig.normalizeImageUrl(
+        'https://s3.us-east-1.amazonaws.com/jamap-incidencias-merida-jj/baja-presion.jpg',
+      ),
+      'https://s3.us-east-1.amazonaws.com/jamap-incidencias-merida-jj/baja-presion.jpg',
+    );
   });
 
   testWidgets('HomeShellScreen muestra las 4 pestañas Panel, Mapa, Reportes e IA',

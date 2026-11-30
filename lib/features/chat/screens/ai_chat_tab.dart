@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import '../../../core/theme/jamap_tokens.dart';
 import '../../../core/widgets/water_lottie_indicator.dart';
 import '../services/chat_api_service.dart';
 
 /// Pestaña 4 (IA — Ja'Map): Asistente conversacional (+6 pts) conectado a
-/// `POST /api/chat` (Gemini + contexto en vivo de AWS RDS) fiel a Stitch.
+/// `POST /api/chat` (Gemini + contexto en vivo de AWS RDS) con dictado por voz en español (+3 pts).
 class AiChatTab extends StatefulWidget {
   final ChatApiService? chatApiService;
   final JaMapPalette palette;
@@ -30,23 +31,171 @@ class _AiChatTabState extends State<AiChatTab> {
   late final ChatApiService _chatService;
   final _inputCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
+  final _speech = SpeechToText();
 
   final List<ChatTurn> _messages = [
     const ChatTurn(
       role: 'assistant',
       content:
-          '¡Hola! Soy Ja’Map AI. Estoy conectado en vivo a las incidencias de Mérida en AWS RDS. Pregúntame sobre prioridades, colonias, tipos de fuga o costos estimados.',
+          '¡Hola! Soy Ja’Map AI. Estoy conectado en vivo a las incidencias de Mérida en AWS RDS. Pregúntame por texto o voz sobre prioridades, colonias, tipos de fuga o costos estimados.',
       model: 'Ja’Map AI',
     ),
   ];
 
   bool _sending = false;
+  bool _speechInitialized = false;
+  bool _isListening = false;
+  String? _spanishLocaleId;
+  String _liveTranscript = '';
   int? _lastAnalyzedCount;
 
   @override
   void initState() {
     super.initState();
     _chatService = widget.chatApiService ?? ChatApiService();
+  }
+
+  Future<String> _resolveSpanishLocale() async {
+    try {
+      final locales = await _speech.locales();
+      for (final loc in locales) {
+        final id = loc.localeId.toLowerCase();
+        if (id == 'es_mx' || id == 'es-mx') {
+          return loc.localeId;
+        }
+      }
+      for (final loc in locales) {
+        if (loc.localeId.toLowerCase().startsWith('es')) {
+          return loc.localeId;
+        }
+      }
+    } catch (_) {
+      // Fallback directo a es_MX si la consulta de locales falla
+    }
+    return 'es_MX';
+  }
+
+  Future<void> _toggleVoiceInput() async {
+    if (_sending) return;
+
+    if (_isListening) {
+      await _speech.stop();
+      if (!mounted) return;
+      final buffered = _inputCtrl.text.trim();
+      setState(() {
+        _isListening = false;
+        _liveTranscript = '';
+      });
+      if (buffered.isNotEmpty) {
+        await _send(buffered);
+      }
+      return;
+    }
+
+    try {
+      if (!_speechInitialized) {
+        _speechInitialized = await _speech.initialize(
+          onStatus: (status) {
+            if ((status == 'done' || status == 'notListening') && mounted) {
+              setState(() => _isListening = false);
+            }
+          },
+          onError: (_) {
+            if (mounted) {
+              setState(() {
+                _isListening = false;
+                _liveTranscript = '';
+              });
+            }
+          },
+        );
+      }
+
+      if (!_speechInitialized) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Micrófono o reconocimiento de voz no disponible.',
+                style: TextStyle(fontFamily: 'monospace'),
+              ),
+              backgroundColor: Color(0xFF991B1B),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        return;
+      }
+
+      _spanishLocaleId ??= await _resolveSpanishLocale();
+      if (!mounted) return;
+      setState(() {
+        _isListening = true;
+        _liveTranscript = '';
+      });
+
+      await _speech.listen(
+        listenOptions: SpeechListenOptions(
+          localeId: _spanishLocaleId,
+          listenFor: const Duration(seconds: 15),
+          pauseFor: const Duration(seconds: 3),
+          partialResults: true,
+          autoPunctuation: true,
+          enableHapticFeedback: true,
+          listenMode: ListenMode.dictation,
+          cancelOnError: true,
+          contextualPhrases: const [
+            'Calle 60',
+            'Centro',
+            'García Ginerés',
+            'Francisco de Montejo',
+            'Altabrisa',
+            'Pensiones',
+            'fuga',
+            'toma domiciliaria',
+            'baja presión',
+            'sin servicio',
+            'prioridad',
+            'costo',
+          ],
+        ),
+        onResult: (result) {
+          if (!mounted) return;
+          final words = result.recognizedWords.trim();
+          _inputCtrl.text = words;
+          _inputCtrl.selection = TextSelection.fromPosition(
+            TextPosition(offset: words.length),
+          );
+          setState(() {
+            _liveTranscript = words;
+            if (result.finalResult) {
+              _isListening = false;
+            }
+          });
+          if (result.finalResult && words.isNotEmpty) {
+            _liveTranscript = '';
+            _send(words);
+          }
+        },
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isListening = false;
+          _liveTranscript = '';
+        });
+      }
+    }
+  }
+
+  Future<void> _cancelVoiceInput() async {
+    await _speech.cancel();
+    if (!mounted) return;
+    setState(() {
+      _isListening = false;
+      _liveTranscript = '';
+    });
   }
 
   Future<void> _send([String? preset]) async {
@@ -114,6 +263,7 @@ class _AiChatTabState extends State<AiChatTab> {
 
   @override
   void dispose() {
+    _speech.stop();
     _inputCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -326,7 +476,54 @@ class _AiChatTabState extends State<AiChatTab> {
             ),
           ),
 
-          // Compositor inferior
+          // Banner vivo al escuchar dictado por voz en español
+          if (_isListening)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: p.aquaTint,
+                border: Border(
+                  top: BorderSide(color: p.aquaAccent.withValues(alpha: 0.45)),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.graphic_eq_rounded, size: 18, color: p.aquaAccent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _liveTranscript.isNotEmpty
+                          ? '"$_liveTranscript"'
+                          : 'Escuchando en español (${_spanishLocaleId ?? "es_MX"})...',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        color: p.onSurface,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _cancelVoiceInput,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: p.alertOrange,
+                    ),
+                    child: const Text(
+                      'Cancelar',
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // Compositor inferior (Texto + Voz en español + Enviar)
           Container(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
             decoration: BoxDecoration(
@@ -337,6 +534,26 @@ class _AiChatTabState extends State<AiChatTab> {
             ),
             child: Row(
               children: [
+                IconButton(
+                  tooltip: 'Hablar con Ja’Map AI',
+                  style: IconButton.styleFrom(
+                    backgroundColor: _isListening ? p.alertOrange : p.aquaTint,
+                    foregroundColor: _isListening ? Colors.white : p.aquaAccent,
+                    shape: const CircleBorder(),
+                    side: BorderSide(
+                      color: _isListening
+                          ? p.alertOrange
+                          : p.aquaAccent.withValues(alpha: 0.75),
+                      width: 1.2,
+                    ),
+                  ),
+                  onPressed: _sending ? null : _toggleVoiceInput,
+                  icon: Icon(
+                    _isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
                     controller: _inputCtrl,
@@ -348,9 +565,11 @@ class _AiChatTabState extends State<AiChatTab> {
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _send(),
                     decoration: InputDecoration(
-                      hintText: 'Pregunta sobre fugas, colonias o costos...',
+                      hintText: _isListening
+                          ? 'Habla ahora (ej. fuga en Calle 60)...'
+                          : 'Pregunta sobre fugas, colonias o costos...',
                       hintStyle: TextStyle(
-                        color: p.onSurfaceVariant,
+                        color: _isListening ? p.aquaAccent : p.onSurfaceVariant,
                         fontSize: 13,
                       ),
                       filled: true,
@@ -360,7 +579,9 @@ class _AiChatTabState extends State<AiChatTab> {
                           horizontal: 14, vertical: 11),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(999),
-                        borderSide: BorderSide(color: p.outline),
+                        borderSide: BorderSide(
+                          color: _isListening ? p.aquaAccent : p.outline,
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(999),

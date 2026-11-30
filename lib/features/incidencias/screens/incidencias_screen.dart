@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:speech_to_text/speech_to_text.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../perfil/screens/settings_screen.dart';
 import '../../../core/theme/jamap_tokens.dart';
@@ -15,7 +14,7 @@ import 'incidencia_form_screen.dart';
 
 /// Catalogo profesional de incidencias en estetica oscura estanque/ASCII:
 /// - Tarjetas modernas con Image.network + errorBuilder y badge "Prioridad alta".
-/// - Buscador por calle/colonia (`q`) + busqueda por voz (`speech_to_text`, +3 pts).
+/// - Buscador por calle/colonia (`q`).
 /// - Chips de filtro por categoria (`tipo`) y animacion Lottie en carga/vacio (+2 pts).
 /// - Vista amigable "Servidor no disponible" con boton "Reintentar".
 class IncidenciasScreen extends StatefulWidget {
@@ -47,12 +46,10 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
 
   late final IncidenciaApiService _apiService;
   final _searchCtrl = TextEditingController();
-  final _speech = SpeechToText();
   Timer? _searchDebounce;
 
   String? _selectedTipo;
   String _searchQuery = '';
-  bool _isListening = false;
   late Future<List<IncidenciaResumen>> _incidenciasFuture;
 
   @override
@@ -92,67 +89,6 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
       _selectedTipo = tipo;
       _incidenciasFuture = _cargarIncidencias();
     });
-  }
-
-  Future<void> _toggleVoiceSearch() async {
-    if (_isListening) {
-      await _speech.stop();
-      if (mounted) setState(() => _isListening = false);
-      return;
-    }
-
-    try {
-      final available = await _speech.initialize(
-        onStatus: (status) {
-          if ((status == 'done' || status == 'notListening') && mounted) {
-            setState(() => _isListening = false);
-          }
-        },
-        onError: (_) {
-          if (mounted) setState(() => _isListening = false);
-        },
-      );
-
-      if (!available) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Reconocimiento de voz no disponible en este dispositivo.',
-              style: TextStyle(fontFamily: 'monospace'),
-            ),
-            backgroundColor: Color(0xFF991B1B),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
-      }
-
-      if (mounted) setState(() => _isListening = true);
-      await _speech.listen(
-        listenOptions: SpeechListenOptions(
-          listenMode: ListenMode.search,
-          cancelOnError: true,
-        ),
-        onResult: (result) {
-          if (!mounted) return;
-          final words = result.recognizedWords.trim();
-          _searchCtrl.text = words;
-          _searchCtrl.selection = TextSelection.fromPosition(
-            TextPosition(offset: words.length),
-          );
-          setState(() {
-            _searchQuery = words;
-            _incidenciasFuture = _cargarIncidencias();
-            if (result.finalResult) {
-              _isListening = false;
-            }
-          });
-        },
-      );
-    } catch (_) {
-      if (mounted) setState(() => _isListening = false);
-    }
   }
 
   Future<void> _abrirNuevoReporte() async {
@@ -211,7 +147,6 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
 
   @override
   void dispose() {
-    _speech.stop();
     _searchDebounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
@@ -278,105 +213,67 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
           ),
           body: Column(
             children: [
-              // Barra de búsqueda + micrófono + chips de categoría
+              // Barra de búsqueda + chips de categoría
               Container(
                 color: p.surfaceOverlay,
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
                 child: Column(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _searchCtrl,
-                            onChanged: _onSearchChanged,
-                            style: TextStyle(
-                              color: p.onSurface,
-                              fontFamily: 'monospace',
-                              fontSize: 13.5,
-                            ),
-                            cursorColor: p.aquaAccent,
-                            decoration: InputDecoration(
-                              hintText: _isListening
-                                  ? 'Escuchando voz...'
-                                  : 'Buscar por calle o colonia...',
-                              hintStyle: TextStyle(
-                                color: _isListening
-                                    ? p.aquaAccent
-                                    : p.onSurfaceVariant,
-                                fontFamily: 'monospace',
-                                fontSize: 13,
-                              ),
-                              prefixIcon: Icon(
-                                Icons.search_rounded,
-                                color: p.aquaAccent,
-                                size: 20,
-                              ),
-                              suffixIcon: _searchCtrl.text.isNotEmpty
-                                  ? IconButton(
-                                      icon: Icon(
-                                        Icons.close_rounded,
-                                        color: p.onSurfaceVariant,
-                                        size: 18,
-                                      ),
-                                      onPressed: () {
-                                        _searchCtrl.clear();
-                                        _searchDebounce?.cancel();
-                                        setState(() {
-                                          _searchQuery = '';
-                                          _incidenciasFuture =
-                                              _cargarIncidencias();
-                                        });
-                                      },
-                                    )
-                                  : null,
-                              filled: true,
-                              fillColor: p.surfaceContainer,
-                              isDense: true,
-                              contentPadding:
-                                  const EdgeInsets.symmetric(vertical: 11),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                  color:
-                                      _isListening ? p.aquaAccent : p.outline,
+                    TextField(
+                      controller: _searchCtrl,
+                      onChanged: _onSearchChanged,
+                      style: TextStyle(
+                        color: p.onSurface,
+                        fontFamily: 'monospace',
+                        fontSize: 13.5,
+                      ),
+                      cursorColor: p.aquaAccent,
+                      decoration: InputDecoration(
+                        hintText: 'Buscar por calle o colonia...',
+                        hintStyle: TextStyle(
+                          color: p.onSurfaceVariant,
+                          fontFamily: 'monospace',
+                          fontSize: 13,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          color: p.aquaAccent,
+                          size: 20,
+                        ),
+                        suffixIcon: _searchCtrl.text.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  color: p.onSurfaceVariant,
+                                  size: 18,
                                 ),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                  color: p.aquaAccent,
-                                  width: 1.3,
-                                ),
-                              ),
-                            ),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  _searchDebounce?.cancel();
+                                  setState(() {
+                                    _searchQuery = '';
+                                    _incidenciasFuture = _cargarIncidencias();
+                                  });
+                                },
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: p.surfaceContainer,
+                        isDense: true,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 11),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: p.outline),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: p.aquaAccent,
+                            width: 1.3,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          tooltip: 'Búsqueda por voz',
-                          style: IconButton.styleFrom(
-                            backgroundColor:
-                                _isListening ? p.alertOrange : p.aquaTint,
-                            foregroundColor:
-                                _isListening ? Colors.white : p.aquaAccent,
-                            shape: const CircleBorder(),
-                            side: BorderSide(
-                              color: _isListening
-                                  ? p.alertOrange
-                                  : p.aquaAccent.withValues(alpha: 0.75),
-                              width: 1.2,
-                            ),
-                          ),
-                          onPressed: _toggleVoiceSearch,
-                          icon: Icon(
-                            _isListening
-                                ? Icons.mic_rounded
-                                : Icons.mic_none_rounded,
-                            size: 21,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: 10),
                     SizedBox(

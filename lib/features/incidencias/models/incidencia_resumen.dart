@@ -1,3 +1,5 @@
+import '../../../core/config/api_config.dart';
+
 /// Modelo que representa cada elemento devuelto por `GET /api/incidencias` en Spring Boot.
 class IncidenciaResumen {
   final int id;
@@ -41,8 +43,9 @@ class IncidenciaResumen {
   });
 
   factory IncidenciaResumen.fromJson(Map<String, dynamic> json) {
-    final resolvedImage =
-        (json['imageUrl'] as String?) ?? (json['fotoPrincipalUrl'] as String?);
+    final resolvedImage = ApiConfig.normalizeImageUrl(
+      (json['imageUrl'] as String?) ?? (json['fotoPrincipalUrl'] as String?),
+    );
     return IncidenciaResumen(
       id: (json['id'] as num).toInt(),
       tipo: (json['tipo'] ?? 'FUGA_VIA_PUBLICA').toString(),
