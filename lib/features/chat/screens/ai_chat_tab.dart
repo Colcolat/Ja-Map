@@ -459,14 +459,21 @@ class _AiChatTabState extends State<AiChatTab> {
                             ),
                             const SizedBox(height: 6),
                           ],
-                          Text(
-                            msg.content,
-                            style: TextStyle(
-                              color: isUser ? Colors.white : p.onSurface,
-                              fontSize: 13.5,
-                              height: 1.4,
+                          if (isUser)
+                            Text(
+                              msg.content,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                height: 1.4,
+                              ),
+                            )
+                          else
+                            _FormattedAiText(
+                              text: msg.content,
+                              textColor: p.onSurface,
+                              accentColor: p.aquaAccent,
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -534,26 +541,6 @@ class _AiChatTabState extends State<AiChatTab> {
             ),
             child: Row(
               children: [
-                IconButton(
-                  tooltip: 'Hablar con Ja’Map AI',
-                  style: IconButton.styleFrom(
-                    backgroundColor: _isListening ? p.alertOrange : p.aquaTint,
-                    foregroundColor: _isListening ? Colors.white : p.aquaAccent,
-                    shape: const CircleBorder(),
-                    side: BorderSide(
-                      color: _isListening
-                          ? p.alertOrange
-                          : p.aquaAccent.withValues(alpha: 0.75),
-                      width: 1.2,
-                    ),
-                  ),
-                  onPressed: _sending ? null : _toggleVoiceInput,
-                  icon: Icon(
-                    _isListening ? Icons.stop_rounded : Icons.mic_rounded,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
                     controller: _inputCtrl,
@@ -591,6 +578,26 @@ class _AiChatTabState extends State<AiChatTab> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Hablar con Ja’Map AI',
+                  style: IconButton.styleFrom(
+                    backgroundColor: _isListening ? p.alertOrange : p.aquaTint,
+                    foregroundColor: _isListening ? Colors.white : p.aquaAccent,
+                    shape: const CircleBorder(),
+                    side: BorderSide(
+                      color: _isListening
+                          ? p.alertOrange
+                          : p.aquaAccent.withValues(alpha: 0.75),
+                      width: 1.2,
+                    ),
+                  ),
+                  onPressed: _sending ? null : _toggleVoiceInput,
+                  icon: Icon(
+                    _isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 6),
                 IconButton.filled(
                   style: IconButton.styleFrom(
                     backgroundColor: p.primary,
@@ -605,5 +612,93 @@ class _AiChatTabState extends State<AiChatTab> {
         ],
       ),
     );
+  }
+}
+
+/// Renderizador ligero de Markdown para respuestas de Gemini:
+/// convierte `**negritas**`, `*cursivas*`, `` `codigo` `` y listas `- ` / `* ` en texto rico nativo.
+class _FormattedAiText extends StatelessWidget {
+  final String text;
+  final Color textColor;
+  final Color accentColor;
+
+  const _FormattedAiText({
+    required this.text,
+    required this.textColor,
+    required this.accentColor,
+  });
+
+  List<InlineSpan> _parseInline(String line, TextStyle baseStyle) {
+    final spans = <InlineSpan>[];
+    final pattern = RegExp(r'(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)');
+    int lastEnd = 0;
+
+    for (final match in pattern.allMatches(line)) {
+      if (match.start > lastEnd) {
+        spans.add(TextSpan(
+          text: line.substring(lastEnd, match.start),
+          style: baseStyle,
+        ));
+      }
+      final token = match.group(0)!;
+      if (token.startsWith('**') && token.endsWith('**')) {
+        spans.add(TextSpan(
+          text: token.substring(2, token.length - 2),
+          style: baseStyle.copyWith(
+            fontWeight: FontWeight.bold,
+            color: accentColor,
+          ),
+        ));
+      } else if (token.startsWith('`') && token.endsWith('`')) {
+        spans.add(TextSpan(
+          text: token.substring(1, token.length - 1),
+          style: baseStyle.copyWith(
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w600,
+            color: accentColor,
+          ),
+        ));
+      } else if (token.startsWith('*') && token.endsWith('*')) {
+        spans.add(TextSpan(
+          text: token.substring(1, token.length - 1),
+          style: baseStyle.copyWith(fontStyle: FontStyle.italic),
+        ));
+      }
+      lastEnd = match.end;
+    }
+
+    if (lastEnd < line.length) {
+      spans.add(TextSpan(
+        text: line.substring(lastEnd),
+        style: baseStyle,
+      ));
+    }
+    return spans;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final baseStyle = TextStyle(
+      color: textColor,
+      fontSize: 13.5,
+      height: 1.45,
+    );
+
+    final rawLines = text.split('\n');
+    final children = <InlineSpan>[];
+    for (int i = 0; i < rawLines.length; i++) {
+      var line = rawLines[i];
+      if (line.trimLeft().startsWith('- ') ||
+          line.trimLeft().startsWith('* ')) {
+        final trimmed = line.trimLeft();
+        line = '• ${trimmed.substring(2)}';
+      }
+      children.addAll(_parseInline(line, baseStyle));
+      if (i < rawLines.length - 1) {
+        children.add(const TextSpan(text: '\n'));
+      }
+    }
+
+    return Text.rich(TextSpan(children: children));
   }
 }

@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/jamap_tokens.dart';
 import '../../../core/theme/theme_controller.dart';
@@ -159,19 +160,10 @@ class _HomeShellScreenState extends State<HomeShellScreen>
                 onPressed: _refreshSharedData,
               ),
               Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: IconButton(
-                  tooltip: 'Configuración',
-                  style: IconButton.styleFrom(
-                    backgroundColor: palette.surfaceContainer,
-                    side: BorderSide(color: palette.outline),
-                  ),
-                  icon: Icon(
-                    Icons.person_outline_rounded,
-                    color: palette.aquaAccent,
-                    size: 19,
-                  ),
-                  onPressed: _abrirConfiguracion,
+                padding: const EdgeInsets.only(right: 12),
+                child: _AppBarUserAvatarButton(
+                  palette: palette,
+                  onTap: _abrirConfiguracion,
                 ),
               ),
             ],
@@ -276,6 +268,92 @@ class _HomeShellScreenState extends State<HomeShellScreen>
           ),
         );
       },
+    );
+  }
+}
+
+/// Avatar circular en el AppBar que muestra la foto real de Firebase/Google
+/// (igual que en el Gafete de Perfil), con iniciales o icono de respaldo.
+class _AppBarUserAvatarButton extends StatelessWidget {
+  final JaMapPalette palette;
+  final VoidCallback onTap;
+
+  const _AppBarUserAvatarButton({
+    required this.palette,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    String? photoUrl;
+    String? initials;
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        photoUrl = user.photoURL?.trim();
+        final base = (user.displayName?.trim().isNotEmpty == true)
+            ? user.displayName!.trim()
+            : (user.email?.split('@').first ?? '').trim();
+        if (base.isNotEmpty) {
+          final parts = base.split(RegExp(r'\s+'));
+          initials = parts.length >= 2
+              ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+              : base.substring(0, base.length >= 2 ? 2 : 1).toUpperCase();
+        }
+      }
+    } catch (_) {
+      // Firebase no inicializado en pruebas de widgets
+    }
+
+    Widget fallback() {
+      if (initials != null && initials.isNotEmpty) {
+        return Center(
+          child: Text(
+            initials,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              color: palette.aquaAccent,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        );
+      }
+      return Icon(
+        Icons.person_outline_rounded,
+        color: palette.aquaAccent,
+        size: 19,
+      );
+    }
+
+    return Tooltip(
+      message: 'Configuración',
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: palette.surfaceContainer,
+            border: Border.all(
+              color: palette.aquaAccent.withValues(alpha: 0.75),
+              width: 1.4,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: (photoUrl != null && photoUrl.isNotEmpty)
+              ? Image.network(
+                  photoUrl,
+                  fit: BoxFit.cover,
+                  cacheWidth: 96,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => fallback(),
+                )
+              : fallback(),
+        ),
+      ),
     );
   }
 }

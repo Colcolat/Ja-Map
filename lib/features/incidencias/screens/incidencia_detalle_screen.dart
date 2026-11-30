@@ -209,7 +209,7 @@ class _IncidenciaDetalleScreenState extends State<IncidenciaDetalleScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Imagen principal
+          // Imagen principal (mismo cacheWidth: 720 que Reportes para cache instantaneo)
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: SizedBox(
@@ -218,6 +218,24 @@ class _IncidenciaDetalleScreenState extends State<IncidenciaDetalleScreen> {
                   ? Image.network(
                       detalle.imageUrl!,
                       fit: BoxFit.cover,
+                      cacheWidth: 720,
+                      gaplessPlayback: true,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        final value = progress.expectedTotalBytes != null
+                            ? progress.cumulativeBytesLoaded /
+                                progress.expectedTotalBytes!
+                            : null;
+                        return Container(
+                          color: const Color(0xFF091616),
+                          alignment: Alignment.center,
+                          child: CircularProgressIndicator(
+                            value: value,
+                            strokeWidth: 2.2,
+                            color: _accentAqua,
+                          ),
+                        );
+                      },
                       errorBuilder: (_, _, _) => _fallbackBanner(detalle.tipoLabel),
                     )
                   : _fallbackBanner(detalle.tipoLabel),
