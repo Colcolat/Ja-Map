@@ -8,19 +8,21 @@ import '../../incidencias/models/incidencia_resumen.dart';
 import '../../incidencias/screens/incidencia_detalle_screen.dart';
 import '../../incidencias/services/incidencia_api_service.dart';
 
-/// Pestaña 2 (Mapa — Ja'Map): Mapa interactivo real de Merida con flutter_map
-/// sobre tiles oscuros CartoDB Dark Matter (OpenStreetMap), circulos geograficos
-/// reales de 50m de deduplicacion, pines con contador de reportes y tarjeta inferior.
+/// Pestaña 2 (Mapa — Ja'Map): Mapa interactivo real de Merida usando
+/// OpenStreetMap oficial (sin API Key) con filtro nocturno teal en Dark Mode
+/// y tiles nativos en Light Mode, circulos reales de 50m y pines interactivos.
 class MapaMeridaTab extends StatefulWidget {
   final Future<List<IncidenciaResumen>> incidenciasFuture;
   final IncidenciaApiService apiService;
   final VoidCallback onRefresh;
+  final JaMapPalette palette;
 
   const MapaMeridaTab({
     super.key,
     required this.incidenciasFuture,
     required this.apiService,
     required this.onRefresh,
+    this.palette = JaMapPalette.dark,
   });
 
   @override
@@ -29,6 +31,14 @@ class MapaMeridaTab extends StatefulWidget {
 
 class _MapaMeridaTabState extends State<MapaMeridaTab> {
   static const LatLng _meridaCenter = LatLng(20.9850, -89.6220);
+
+  // Matriz de inversion nocturna teal-oscuro para tiles de OpenStreetMap (0 API Keys)
+  static const List<double> _darkPondMapMatrix = [
+    -0.82, 0, 0, 0, 210,
+    0, -0.78, 0, 0, 224,
+    0, 0, -0.75, 0, 224,
+    0, 0, 0, 1, 0,
+  ];
 
   static const List<({String? value, String label})> _filtros = [
     (value: null, label: 'Todas'),
@@ -42,16 +52,18 @@ class _MapaMeridaTabState extends State<MapaMeridaTab> {
   String? _selectedTipo;
   int? _selectedId;
 
-  Color _pinColor(IncidenciaResumen item) {
-    if (item.esPrioridadAlta) return JaMapTokens.alertOrange;
-    if (item.estado == 'ASIGNADA') return JaMapTokens.koiGold;
-    if (item.estado == 'EN_REPARACION') return JaMapTokens.infoBlue;
-    if (item.estado == 'CERRADA') return JaMapTokens.closedGreen;
-    return JaMapTokens.aquaAccent;
+  Color _pinColor(IncidenciaResumen item, JaMapPalette p) {
+    if (item.esPrioridadAlta) return p.alertOrange;
+    if (item.estado == 'ASIGNADA') return p.koiGold;
+    if (item.estado == 'EN_REPARACION') return p.infoBlue;
+    if (item.estado == 'CERRADA') return p.closedGreen;
+    return p.aquaAccent;
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = widget.palette;
+
     return FutureBuilder<List<IncidenciaResumen>>(
       future: widget.incidenciasFuture,
       builder: (context, snapshot) {
@@ -78,6 +90,11 @@ class _MapaMeridaTabState extends State<MapaMeridaTab> {
           );
         }
 
+        final tileLayer = TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'jj.jamap.jamap_app',
+        );
+
         return Stack(
           children: [
             FlutterMap(
@@ -89,26 +106,27 @@ class _MapaMeridaTabState extends State<MapaMeridaTab> {
                 initialZoom: 12.6,
                 minZoom: 10.5,
                 maxZoom: 18.0,
-                backgroundColor: JaMapTokens.surface,
+                backgroundColor: p.surface,
               ),
               children: [
-                TileLayer(
-                  urlTemplate:
-                      'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-                  subdomains: const ['a', 'b', 'c', 'd'],
-                  userAgentPackageName: 'jj.jamap.jamap_app',
-                ),
+                if (p.isLight)
+                  tileLayer
+                else
+                  ColorFiltered(
+                    colorFilter: const ColorFilter.matrix(_darkPondMapMatrix),
+                    child: tileLayer,
+                  ),
                 // Radios reales de 50m de deduplicacion geoespacial
                 CircleLayer(
                   circles: withCoords.map((item) {
-                    final color = _pinColor(item);
+                    final color = _pinColor(item, p);
                     final isSel = selected?.id == item.id;
                     return CircleMarker(
                       point: LatLng(item.latitud!, item.longitud!),
                       radius: 50,
                       useRadiusInMeter: true,
-                      color: color.withValues(alpha: isSel ? 0.24 : 0.12),
-                      borderColor: color.withValues(alpha: isSel ? 0.9 : 0.45),
+                      color: color.withValues(alpha: isSel ? 0.25 : 0.13),
+                      borderColor: color.withValues(alpha: isSel ? 0.9 : 0.5),
                       borderStrokeWidth: isSel ? 1.8 : 1.0,
                     );
                   }).toList(),
@@ -116,7 +134,7 @@ class _MapaMeridaTabState extends State<MapaMeridaTab> {
                 // Pines interactivos con contador de reportes
                 MarkerLayer(
                   markers: withCoords.map((item) {
-                    final color = _pinColor(item);
+                    final color = _pinColor(item, p);
                     final isSel = selected?.id == item.id;
                     final size = isSel ? 36.0 : 28.0;
                     return Marker(
@@ -152,8 +170,9 @@ class _MapaMeridaTabState extends State<MapaMeridaTab> {
                             '${item.totalReportes}',
                             style: TextStyle(
                               fontFamily: 'monospace',
-                              color: color == JaMapTokens.aquaAccent ||
-                                      color == JaMapTokens.koiGold
+                              color: (!p.isLight &&
+                                      (color == p.aquaAccent ||
+                                          color == p.koiGold))
                                   ? JaMapTokens.surface
                                   : Colors.white,
                               fontSize: isSel ? 12.5 : 11,
@@ -189,23 +208,18 @@ class _MapaMeridaTabState extends State<MapaMeridaTab> {
                             horizontal: 13, vertical: 7),
                         decoration: BoxDecoration(
                           color: active
-                              ? JaMapTokens.aquaTint
-                              : JaMapTokens.surfaceOverlay
-                                  .withValues(alpha: 0.9),
+                              ? p.aquaTint
+                              : p.surfaceContainer.withValues(alpha: 0.94),
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color: active
-                                ? JaMapTokens.aquaAccent
-                                : JaMapTokens.outline,
+                            color: active ? p.aquaAccent : p.outline,
                           ),
                         ),
                         child: Text(
                           f.label,
                           style: TextStyle(
                             fontFamily: 'monospace',
-                            color: active
-                                ? JaMapTokens.aquaAccent
-                                : JaMapTokens.onSurfaceVariant,
+                            color: active ? p.aquaAccent : p.onSurfaceVariant,
                             fontSize: 12,
                             fontWeight:
                                 active ? FontWeight.bold : FontWeight.w500,
@@ -224,19 +238,18 @@ class _MapaMeridaTabState extends State<MapaMeridaTab> {
               bottom: selected != null ? 168 : 20,
               child: FloatingActionButton.small(
                 heroTag: 'recenter_map',
-                backgroundColor:
-                    JaMapTokens.surfaceContainer.withValues(alpha: 0.95),
-                foregroundColor: JaMapTokens.aquaAccent,
+                backgroundColor: p.surfaceContainer.withValues(alpha: 0.95),
+                foregroundColor: p.aquaAccent,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: JaMapTokens.outline),
+                  side: BorderSide(color: p.outline),
                 ),
                 onPressed: () => _mapController.move(_meridaCenter, 12.6),
                 child: const Icon(Icons.my_location_rounded, size: 19),
               ),
             ),
 
-            // Tarjeta inferior del pin seleccionado (fiel a Stitch)
+            // Tarjeta inferior del pin seleccionado
             if (selected != null)
               Positioned(
                 left: 14,
@@ -244,6 +257,7 @@ class _MapaMeridaTabState extends State<MapaMeridaTab> {
                 bottom: 14,
                 child: _MapPreviewCard(
                   item: selected,
+                  palette: p,
                   onVerDetalle: () async {
                     final changed = await Navigator.push<bool>(
                       context,
@@ -267,31 +281,33 @@ class _MapaMeridaTabState extends State<MapaMeridaTab> {
 
 class _MapPreviewCard extends StatelessWidget {
   final IncidenciaResumen item;
+  final JaMapPalette palette;
   final VoidCallback onVerDetalle;
 
   const _MapPreviewCard({
     required this.item,
+    required this.palette,
     required this.onVerDetalle,
   });
 
   @override
   Widget build(BuildContext context) {
-    final badgeColor =
-        item.esPrioridadAlta ? JaMapTokens.alertOrange : JaMapTokens.koiGold;
+    final p = palette;
+    final badgeColor = item.esPrioridadAlta ? p.alertOrange : p.koiGold;
 
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: JaMapTokens.surfaceContainer.withValues(alpha: 0.96),
+        color: p.surfaceContainer.withValues(alpha: 0.97),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: item.esPrioridadAlta
-              ? JaMapTokens.alertOrange.withValues(alpha: 0.7)
-              : JaMapTokens.outline,
+              ? p.alertOrange.withValues(alpha: 0.7)
+              : p.outline,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
+            color: Colors.black.withValues(alpha: p.isLight ? 0.14 : 0.45),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -302,7 +318,6 @@ class _MapPreviewCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              // Miniatura de foto S3
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: SizedBox(
@@ -312,19 +327,21 @@ class _MapPreviewCard extends StatelessWidget {
                       ? Image.network(
                           item.imageUrl!,
                           fit: BoxFit.cover,
+                          cacheWidth: 240,
+                          gaplessPlayback: true,
                           errorBuilder: (_, _, _) => Container(
-                            color: JaMapTokens.surfaceOverlay,
-                            child: const Icon(
+                            color: p.surfaceOverlay,
+                            child: Icon(
                               Icons.water_drop_rounded,
-                              color: JaMapTokens.aquaAccent,
+                              color: p.aquaAccent,
                             ),
                           ),
                         )
                       : Container(
-                          color: JaMapTokens.surfaceOverlay,
-                          child: const Icon(
+                          color: p.surfaceOverlay,
+                          child: Icon(
                             Icons.water_drop_rounded,
-                            color: JaMapTokens.aquaAccent,
+                            color: p.aquaAccent,
                           ),
                         ),
                 ),
@@ -360,9 +377,9 @@ class _MapPreviewCard extends StatelessWidget {
                         const Spacer(),
                         Text(
                           'P${item.prioridad} · 50m',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'monospace',
-                            color: JaMapTokens.onSurfaceVariant,
+                            color: p.onSurfaceVariant,
                             fontSize: 11,
                           ),
                         ),
@@ -373,8 +390,8 @@ class _MapPreviewCard extends StatelessWidget {
                       item.direccionFormateada,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: JaMapTokens.onSurface,
+                      style: TextStyle(
+                        color: p.onSurface,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -383,8 +400,8 @@ class _MapPreviewCard extends StatelessWidget {
                       item.tipoLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: JaMapTokens.onSurfaceVariant,
+                      style: TextStyle(
+                        color: p.onSurfaceVariant,
                         fontSize: 11.5,
                       ),
                     ),
@@ -399,18 +416,18 @@ class _MapPreviewCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Reportes',
                     style: TextStyle(
-                      color: JaMapTokens.onSurfaceVariant,
+                      color: p.onSurfaceVariant,
                       fontSize: 10,
                     ),
                   ),
                   Text(
                     '${item.totalReportes}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'monospace',
-                      color: JaMapTokens.koiGold,
+                      color: p.koiGold,
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
                     ),
@@ -421,18 +438,18 @@ class _MapPreviewCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Costo est.',
                     style: TextStyle(
-                      color: JaMapTokens.onSurfaceVariant,
+                      color: p.onSurfaceVariant,
                       fontSize: 10,
                     ),
                   ),
                   Text(
                     item.costoFormateado ?? 'N/D',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'monospace',
-                      color: JaMapTokens.aquaAccent,
+                      color: p.aquaAccent,
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
                     ),
@@ -442,7 +459,7 @@ class _MapPreviewCard extends StatelessWidget {
               const Spacer(),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: JaMapTokens.primary,
+                  backgroundColor: p.primary,
                   foregroundColor: Colors.white,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

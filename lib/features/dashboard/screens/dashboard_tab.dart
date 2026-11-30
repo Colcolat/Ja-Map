@@ -14,6 +14,7 @@ class DashboardTab extends StatelessWidget {
   final IncidenciaApiService apiService;
   final VoidCallback onRefresh;
   final VoidCallback onVerTodas;
+  final JaMapPalette palette;
 
   const DashboardTab({
     super.key,
@@ -21,6 +22,7 @@ class DashboardTab extends StatelessWidget {
     required this.apiService,
     required this.onRefresh,
     required this.onVerTodas,
+    this.palette = JaMapPalette.dark,
   });
 
   String _formatCostCompact(double total) {
@@ -66,310 +68,320 @@ class DashboardTab extends StatelessWidget {
           ..sort((a, b) => b.prioridad.compareTo(a.prioridad));
         final topCriticas = criticas.take(3).toList();
 
+        final p = palette;
+
         return RefreshIndicator(
-          color: JaMapTokens.aquaAccent,
-          backgroundColor: JaMapTokens.surfaceContainer,
+          color: p.aquaAccent,
+          backgroundColor: p.surfaceContainer,
           onRefresh: () async => onRefresh(),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
-            children: [
-              // Encabezado + pill AWS En vivo
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Ja’Map · Mérida',
-                          style: TextStyle(
-                            color: JaMapTokens.onSurface,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -0.3,
+          child: Container(
+            color: p.surface,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+              children: [
+                // Encabezado + pill AWS En vivo
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Ja’Map · Mérida',
+                            style: TextStyle(
+                              color: p.onSurface,
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: -0.3,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          'Monitoreo hídrico y deduplicación geoespacial',
-                          style: TextStyle(
-                            color: JaMapTokens.onSurfaceVariant,
-                            fontSize: 12.5,
+                          const SizedBox(height: 3),
+                          Text(
+                            'Monitoreo hídrico y deduplicación geoespacial',
+                            style: TextStyle(
+                              color: p.onSurfaceVariant,
+                              fontSize: 12.5,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: JaMapTokens.aquaTint,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: JaMapTokens.aquaAccent.withValues(alpha: 0.45),
+                        ],
                       ),
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.circle,
-                          size: 7,
-                          color: JaMapTokens.aquaAccent,
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: p.aquaTint,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: p.aquaAccent.withValues(alpha: 0.45),
                         ),
-                        SizedBox(width: 6),
-                        Text(
-                          'AWS En vivo',
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            color: JaMapTokens.aquaAccent,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.circle,
+                            size: 7,
+                            color: p.aquaAccent,
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // Bento Grid 2x2 KPIs
-              Row(
-                children: [
-                  Expanded(
-                    child: _KpiTile(
-                      icon: Icons.water_drop_outlined,
-                      iconColor: JaMapTokens.aquaAccent,
-                      tag: 'LIVE',
-                      tagColor: JaMapTokens.aquaAccent,
-                      tagBg: JaMapTokens.aquaTint,
-                      value: '$total',
-                      title: 'Incidencias',
-                      subtitle: '$activas activas',
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _KpiTile(
-                      icon: Icons.priority_high_rounded,
-                      iconColor: JaMapTokens.alertOrange,
-                      tag: 'CRÍTICO',
-                      tagColor: JaMapTokens.alertOrange,
-                      tagBg: JaMapTokens.orangeTint,
-                      value: '$prioridadAlta',
-                      valueColor: JaMapTokens.alertOrange,
-                      title: 'Prioridad alta',
-                      subtitle: 'Atención inmediata',
-                      borderColor:
-                          JaMapTokens.alertOrange.withValues(alpha: 0.65),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _KpiTile(
-                      icon: Icons.hub_outlined,
-                      iconColor: JaMapTokens.koiGold,
-                      tag: '50m',
-                      tagColor: JaMapTokens.koiGold,
-                      tagBg: JaMapTokens.goldTint,
-                      value: '$totalReportes',
-                      valueColor: JaMapTokens.koiGold,
-                      title: 'Reportes',
-                      subtitle: 'deduplicados 50m',
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _KpiTile(
-                      icon: Icons.payments_outlined,
-                      iconColor: JaMapTokens.aquaAccent,
-                      tag: 'MXN',
-                      tagColor: JaMapTokens.onSurfaceVariant,
-                      tagBg: JaMapTokens.surfaceOverlay,
-                      value: _formatCostCompact(costoTotal),
-                      valueColor: JaMapTokens.aquaAccent,
-                      title: 'Costo estimado',
-                      subtitle: 'MXN acumulado',
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 18),
-
-              // Distribución por tipo (Donut + barras)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: JaMapTokens.surfaceContainer,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: JaMapTokens.outline),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Distribución por tipo',
-                          style: TextStyle(
-                            color: JaMapTokens.onSurface,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          'Total: $total',
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            color: JaMapTokens.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 96,
-                          height: 96,
-                          child: CustomPaint(
-                            painter: _DonutChartPainter(
-                              segments: [
-                                _DonutSegment(
-                                    cVia.toDouble(), JaMapTokens.primary),
-                                _DonutSegment(
-                                    cToma.toDouble(), JaMapTokens.koiGold),
-                                _DonutSegment(
-                                    cSin.toDouble(), JaMapTokens.alertOrange),
-                                _DonutSegment(
-                                    cBaja.toDouble(), JaMapTokens.infoBlue),
-                              ],
-                            ),
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    '$total',
-                                    style: const TextStyle(
-                                      fontFamily: 'monospace',
-                                      color: JaMapTokens.onSurface,
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const Text(
-                                    'casos',
-                                    style: TextStyle(
-                                      color: JaMapTokens.onSurfaceVariant,
-                                      fontSize: 10.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'AWS En vivo',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              color: p.aquaAccent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              _TypeBarRow(
-                                label: 'Vía pública ($cVia)',
-                                count: cVia,
-                                total: total,
-                                color: JaMapTokens.aquaAccent,
-                              ),
-                              const SizedBox(height: 8),
-                              _TypeBarRow(
-                                label: 'Toma domic. ($cToma)',
-                                count: cToma,
-                                total: total,
-                                color: JaMapTokens.koiGold,
-                              ),
-                              const SizedBox(height: 8),
-                              _TypeBarRow(
-                                label: 'Sin servicio ($cSin)',
-                                count: cSin,
-                                total: total,
-                                color: JaMapTokens.alertOrange,
-                              ),
-                              const SizedBox(height: 8),
-                              _TypeBarRow(
-                                label: 'Baja presión ($cBaja)',
-                                count: cBaja,
-                                total: total,
-                                color: JaMapTokens.infoBlue,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
 
-              const SizedBox(height: 20),
+                const SizedBox(height: 16),
 
-              // Colonias críticas
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Colonias críticas',
-                    style: TextStyle(
-                      color: JaMapTokens.onSurface,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: onVerTodas,
-                    child: const Text(
-                      'Ver todas',
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        color: JaMapTokens.aquaAccent,
-                        fontSize: 12.5,
+                // Bento Grid 2x2 KPIs
+                Row(
+                  children: [
+                    Expanded(
+                      child: _KpiTile(
+                        palette: p,
+                        icon: Icons.water_drop_outlined,
+                        iconColor: p.aquaAccent,
+                        tag: 'LIVE',
+                        tagColor: p.aquaAccent,
+                        tagBg: p.aquaTint,
+                        value: '$total',
+                        title: 'Incidencias',
+                        subtitle: '$activas activas',
                       ),
                     ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _KpiTile(
+                        palette: p,
+                        icon: Icons.priority_high_rounded,
+                        iconColor: p.alertOrange,
+                        tag: 'CRÍTICO',
+                        tagColor: p.alertOrange,
+                        tagBg: p.orangeTint,
+                        value: '$prioridadAlta',
+                        valueColor: p.alertOrange,
+                        title: 'Prioridad alta',
+                        subtitle: 'Atención inmediata',
+                        borderColor: p.alertOrange.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _KpiTile(
+                        palette: p,
+                        icon: Icons.hub_outlined,
+                        iconColor: p.koiGold,
+                        tag: '50m',
+                        tagColor: p.koiGold,
+                        tagBg: p.goldTint,
+                        value: '$totalReportes',
+                        valueColor: p.koiGold,
+                        title: 'Reportes',
+                        subtitle: 'deduplicados 50m',
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _KpiTile(
+                        palette: p,
+                        icon: Icons.payments_outlined,
+                        iconColor: p.aquaAccent,
+                        tag: 'MXN',
+                        tagColor: p.onSurfaceVariant,
+                        tagBg: p.surfaceContainerHigh,
+                        value: _formatCostCompact(costoTotal),
+                        valueColor: p.aquaAccent,
+                        title: 'Costo estimado',
+                        subtitle: 'MXN acumulado',
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 18),
+
+                // Distribución por tipo (Donut + barras)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: p.surfaceContainer,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: p.outline),
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              for (int i = 0; i < topCriticas.length; i++) ...[
-                _CriticaCard(
-                  rank: i + 1,
-                  item: topCriticas[i],
-                  onTap: () async {
-                    final changed = await Navigator.push<bool>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => IncidenciaDetalleScreen(
-                          incidenciaId: topCriticas[i].id,
-                          apiService: apiService,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Distribución por tipo',
+                            style: TextStyle(
+                              color: p.onSurface,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Total: $total',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              color: p.onSurfaceVariant,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 96,
+                            height: 96,
+                            child: CustomPaint(
+                              painter: _DonutChartPainter(
+                                trackColor: p.outlineSubtle,
+                                segments: [
+                                  _DonutSegment(cVia.toDouble(), p.primary),
+                                  _DonutSegment(cToma.toDouble(), p.koiGold),
+                                  _DonutSegment(cSin.toDouble(), p.alertOrange),
+                                  _DonutSegment(cBaja.toDouble(), p.infoBlue),
+                                ],
+                              ),
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '$total',
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        color: p.onSurface,
+                                        fontSize: 19,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text(
+                                      'casos',
+                                      style: TextStyle(
+                                        color: p.onSurfaceVariant,
+                                        fontSize: 10.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                _TypeBarRow(
+                                  palette: p,
+                                  label: 'Vía pública ($cVia)',
+                                  count: cVia,
+                                  total: total,
+                                  color: p.aquaAccent,
+                                ),
+                                const SizedBox(height: 8),
+                                _TypeBarRow(
+                                  palette: p,
+                                  label: 'Toma domic. ($cToma)',
+                                  count: cToma,
+                                  total: total,
+                                  color: p.koiGold,
+                                ),
+                                const SizedBox(height: 8),
+                                _TypeBarRow(
+                                  palette: p,
+                                  label: 'Sin servicio ($cSin)',
+                                  count: cSin,
+                                  total: total,
+                                  color: p.alertOrange,
+                                ),
+                                const SizedBox(height: 8),
+                                _TypeBarRow(
+                                  palette: p,
+                                  label: 'Baja presión ($cBaja)',
+                                  count: cBaja,
+                                  total: total,
+                                  color: p.infoBlue,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Colonias críticas
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Colonias críticas',
+                      style: TextStyle(
+                        color: p.onSurface,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onVerTodas,
+                      child: Text(
+                        'Ver todas',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          color: p.aquaAccent,
+                          fontSize: 12.5,
                         ),
                       ),
-                    );
-                    if (changed == true) onRefresh();
-                  },
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
+                for (int i = 0; i < topCriticas.length; i++) ...[
+                  _CriticaCard(
+                    palette: p,
+                    rank: i + 1,
+                    item: topCriticas[i],
+                    onTap: () async {
+                      final changed = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => IncidenciaDetalleScreen(
+                            incidenciaId: topCriticas[i].id,
+                            apiService: apiService,
+                          ),
+                        ),
+                      );
+                      if (changed == true) onRefresh();
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },
@@ -378,25 +390,27 @@ class DashboardTab extends StatelessWidget {
 }
 
 class _KpiTile extends StatelessWidget {
+  final JaMapPalette palette;
   final IconData icon;
   final Color iconColor;
   final String tag;
   final Color tagColor;
   final Color tagBg;
   final String value;
-  final Color valueColor;
+  final Color? valueColor;
   final String title;
   final String subtitle;
   final Color? borderColor;
 
   const _KpiTile({
+    required this.palette,
     required this.icon,
     required this.iconColor,
     required this.tag,
     required this.tagColor,
     required this.tagBg,
     required this.value,
-    this.valueColor = JaMapTokens.onSurface,
+    this.valueColor,
     required this.title,
     required this.subtitle,
     this.borderColor,
@@ -404,12 +418,13 @@ class _KpiTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: JaMapTokens.surfaceContainer,
+        color: p.surfaceContainer,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor ?? JaMapTokens.outline),
+        border: Border.all(color: borderColor ?? p.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -442,7 +457,7 @@ class _KpiTile extends StatelessWidget {
             value,
             style: TextStyle(
               fontFamily: 'monospace',
-              color: valueColor,
+              color: valueColor ?? p.onSurface,
               fontSize: 22,
               fontWeight: FontWeight.bold,
             ),
@@ -450,16 +465,16 @@ class _KpiTile extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             title,
-            style: const TextStyle(
-              color: JaMapTokens.onSurface,
+            style: TextStyle(
+              color: p.onSurface,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
             ),
           ),
           Text(
             subtitle,
-            style: const TextStyle(
-              color: JaMapTokens.onSurfaceVariant,
+            style: TextStyle(
+              color: p.onSurfaceVariant,
               fontSize: 11,
             ),
           ),
@@ -470,12 +485,14 @@ class _KpiTile extends StatelessWidget {
 }
 
 class _TypeBarRow extends StatelessWidget {
+  final JaMapPalette palette;
   final String label;
   final int count;
   final int total;
   final Color color;
 
   const _TypeBarRow({
+    required this.palette,
     required this.label,
     required this.count,
     required this.total,
@@ -484,6 +501,7 @@ class _TypeBarRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     final pct = total == 0 ? 0.0 : (count / total).clamp(0.0, 1.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -493,8 +511,8 @@ class _TypeBarRow extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(
-                color: JaMapTokens.onSurface,
+              style: TextStyle(
+                color: p.onSurface,
                 fontSize: 11.5,
               ),
             ),
@@ -515,7 +533,7 @@ class _TypeBarRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: pct,
             minHeight: 5,
-            backgroundColor: JaMapTokens.surfaceOverlay,
+            backgroundColor: p.outlineSubtle,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),
@@ -525,11 +543,13 @@ class _TypeBarRow extends StatelessWidget {
 }
 
 class _CriticaCard extends StatelessWidget {
+  final JaMapPalette palette;
   final int rank;
   final IncidenciaResumen item;
   final VoidCallback onTap;
 
   const _CriticaCard({
+    required this.palette,
     required this.rank,
     required this.item,
     required this.onTap,
@@ -537,8 +557,9 @@ class _CriticaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     final isHigh = item.esPrioridadAlta;
-    final accent = isHigh ? JaMapTokens.alertOrange : JaMapTokens.koiGold;
+    final accent = isHigh ? p.alertOrange : p.koiGold;
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),
@@ -546,12 +567,12 @@ class _CriticaCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: JaMapTokens.surfaceContainer,
+          color: p.surfaceContainer,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: rank == 1
-                ? JaMapTokens.alertOrange.withValues(alpha: 0.6)
-                : JaMapTokens.outline,
+                ? p.alertOrange.withValues(alpha: 0.6)
+                : p.outline,
           ),
         ),
         child: Row(
@@ -560,7 +581,7 @@ class _CriticaCard extends StatelessWidget {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.2),
+                color: accent.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: accent.withValues(alpha: 0.6)),
               ),
@@ -583,8 +604,8 @@ class _CriticaCard extends StatelessWidget {
                     '${item.colonia ?? 'Mérida'} · ${item.calle ?? 'Sin calle'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: JaMapTokens.onSurface,
+                    style: TextStyle(
+                      color: p.onSurface,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -594,8 +615,8 @@ class _CriticaCard extends StatelessWidget {
                     '${item.totalReportes} reportes · ${item.tipoLabel}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: JaMapTokens.onSurfaceVariant,
+                    style: TextStyle(
+                      color: p.onSurfaceVariant,
                       fontSize: 11.5,
                     ),
                   ),
@@ -645,8 +666,12 @@ class _DonutSegment {
 
 class _DonutChartPainter extends CustomPainter {
   final List<_DonutSegment> segments;
+  final Color trackColor;
 
-  const _DonutChartPainter({required this.segments});
+  const _DonutChartPainter({
+    required this.segments,
+    this.trackColor = JaMapTokens.outlineSubtle,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -657,7 +682,7 @@ class _DonutChartPainter extends CustomPainter {
     );
 
     final bgPaint = Paint()
-      ..color = JaMapTokens.outlineSubtle
+      ..color = trackColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 10;
     canvas.drawArc(rect, 0, math.pi * 2, false, bgPaint);

@@ -7,8 +7,13 @@ import '../services/chat_api_service.dart';
 /// `POST /api/chat` (Gemini + contexto en vivo de AWS RDS) fiel a Stitch.
 class AiChatTab extends StatefulWidget {
   final ChatApiService? chatApiService;
+  final JaMapPalette palette;
 
-  const AiChatTab({super.key, this.chatApiService});
+  const AiChatTab({
+    super.key,
+    this.chatApiService,
+    this.palette = JaMapPalette.dark,
+  });
 
   @override
   State<AiChatTab> createState() => _AiChatTabState();
@@ -116,271 +121,268 @@ class _AiChatTabState extends State<AiChatTab> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        // Header del asistente (Stitch)
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          decoration: const BoxDecoration(
-            color: JaMapTokens.surfaceOverlay,
-            border: Border(
-              bottom: BorderSide(color: JaMapTokens.outlineSubtle),
+    final p = widget.palette;
+    return Container(
+      color: p.surface,
+      child: Column(
+        children: [
+          // Header del asistente (Stitch)
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+            decoration: BoxDecoration(
+              color: p.surfaceOverlay,
+              border: Border(
+                bottom: BorderSide(color: p.outlineSubtle),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: p.aquaTint,
+                        border: Border.all(
+                          color: p.aquaAccent.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.water_drop_rounded,
+                        color: p.aquaAccent,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Ja’Map AI',
+                            style: TextStyle(
+                              color: p.onSurface,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            _lastAnalyzedCount != null
+                                ? 'Conectado a $_lastAnalyzedCount incidencias en vivo'
+                                : 'Conectado a incidencias en vivo (AWS RDS)',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              color: p.onSurfaceVariant,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 32,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _quickPrompts.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final prompt = _quickPrompts[index];
+                      return ActionChip(
+                        backgroundColor: p.surfaceContainer,
+                        side: BorderSide(color: p.outline),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        label: Text(
+                          prompt,
+                          style: TextStyle(
+                            color: p.aquaAccent,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        onPressed: _sending ? null : () => _send(prompt),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: JaMapTokens.aquaTint,
-                      border: Border.all(
-                        color: JaMapTokens.aquaAccent.withValues(alpha: 0.7),
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.water_drop_rounded,
-                      color: JaMapTokens.aquaAccent,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Ja’Map AI',
-                          style: TextStyle(
-                            color: JaMapTokens.onSurface,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          _lastAnalyzedCount != null
-                              ? 'Conectado a $_lastAnalyzedCount incidencias en vivo'
-                              : 'Conectado a incidencias en vivo (AWS RDS)',
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            color: JaMapTokens.onSurfaceVariant,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // Chips de preguntas rapidas
-              SizedBox(
-                height: 32,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _quickPrompts.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final prompt = _quickPrompts[index];
-                    return ActionChip(
-                      backgroundColor: JaMapTokens.surfaceContainer,
-                      side: const BorderSide(color: JaMapTokens.outline),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      label: Text(
-                        prompt,
-                        style: const TextStyle(
-                          color: JaMapTokens.aquaAccent,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      onPressed: _sending ? null : () => _send(prompt),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
 
-        // Historial de mensajes
-        Expanded(
-          child: ListView.separated(
-            controller: _scrollCtrl,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            itemCount: _messages.length + (_sending ? 1 : 0),
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              if (_sending && index == _messages.length) {
-                return Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: JaMapTokens.surfaceContainer,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: JaMapTokens.outline),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        WaterLottieIndicator(size: 32),
-                        SizedBox(width: 10),
-                        Text(
-                          'Analizando incidencias...',
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            color: JaMapTokens.aquaAccent,
-                            fontSize: 12,
+          // Historial de mensajes
+          Expanded(
+            child: ListView.separated(
+              controller: _scrollCtrl,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              itemCount: _messages.length + (_sending ? 1 : 0),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                if (_sending && index == _messages.length) {
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: p.surfaceContainer,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: p.outline),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const WaterLottieIndicator(size: 32),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Analizando incidencias...',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              color: p.aquaAccent,
+                              fontSize: 12,
+                            ),
                           ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                final msg = _messages[index];
+                final isUser = msg.role == 'user';
+                return Align(
+                  alignment:
+                      isUser ? Alignment.centerRight : Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.of(context).size.width * 0.84,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: isUser ? p.primary : p.surfaceContainer,
+                        borderRadius: BorderRadius.only(
+                          topLeft: const Radius.circular(16),
+                          topRight: const Radius.circular(16),
+                          bottomLeft: Radius.circular(isUser ? 16 : 4),
+                          bottomRight: Radius.circular(isUser ? 4 : 16),
                         ),
-                      ],
+                        border: isUser
+                            ? null
+                            : Border.all(
+                                color: p.aquaAccent.withValues(alpha: 0.38),
+                              ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (!isUser) ...[
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'JA’MAP AI · TELEMETRÍA',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    color: p.aquaAccent,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
+                                if (msg.incidenciasAnalizadas != null)
+                                  Text(
+                                    '${msg.incidenciasAnalizadas} casos',
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      color: p.onSurfaceVariant,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                          ],
+                          Text(
+                            msg.content,
+                            style: TextStyle(
+                              color: isUser ? Colors.white : p.onSurface,
+                              fontSize: 13.5,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
-              }
-
-              final msg = _messages[index];
-              final isUser = msg.role == 'user';
-              return Align(
-                alignment:
-                    isUser ? Alignment.centerRight : Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.of(context).size.width * 0.84,
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: isUser
-                          ? JaMapTokens.primary
-                          : JaMapTokens.surfaceContainer,
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(16),
-                        topRight: const Radius.circular(16),
-                        bottomLeft: Radius.circular(isUser ? 16 : 4),
-                        bottomRight: Radius.circular(isUser ? 4 : 16),
-                      ),
-                      border: isUser
-                          ? null
-                          : Border.all(
-                              color: JaMapTokens.aquaAccent
-                                  .withValues(alpha: 0.38),
-                            ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!isUser) ...[
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'JA’MAP AI · TELEMETRÍA',
-                                style: TextStyle(
-                                  fontFamily: 'monospace',
-                                  color: JaMapTokens.aquaAccent,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.6,
-                                ),
-                              ),
-                              if (msg.incidenciasAnalizadas != null)
-                                Text(
-                                  '${msg.incidenciasAnalizadas} casos',
-                                  style: const TextStyle(
-                                    fontFamily: 'monospace',
-                                    color: JaMapTokens.onSurfaceVariant,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                        ],
-                        Text(
-                          msg.content,
-                          style: TextStyle(
-                            color:
-                                isUser ? Colors.white : JaMapTokens.onSurface,
-                            fontSize: 13.5,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-
-        // Compositor inferior
-        Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          decoration: const BoxDecoration(
-            color: JaMapTokens.surfaceOverlay,
-            border: Border(
-              top: BorderSide(color: JaMapTokens.outline),
+              },
             ),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _inputCtrl,
-                  style: const TextStyle(
-                    color: JaMapTokens.onSurface,
-                    fontSize: 13.5,
-                  ),
-                  cursorColor: JaMapTokens.aquaAccent,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(),
-                  decoration: InputDecoration(
-                    hintText: 'Pregunta sobre fugas, colonias o costos...',
-                    hintStyle: const TextStyle(
-                      color: JaMapTokens.onSurfaceVariant,
-                      fontSize: 13,
+
+          // Compositor inferior
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            decoration: BoxDecoration(
+              color: p.surfaceOverlay,
+              border: Border(
+                top: BorderSide(color: p.outline),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _inputCtrl,
+                    style: TextStyle(
+                      color: p.onSurface,
+                      fontSize: 13.5,
                     ),
-                    filled: true,
-                    fillColor: JaMapTokens.surfaceContainer,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 11),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      borderSide:
-                          const BorderSide(color: JaMapTokens.outline),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      borderSide: const BorderSide(
-                          color: JaMapTokens.aquaAccent, width: 1.3),
+                    cursorColor: p.aquaAccent,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _send(),
+                    decoration: InputDecoration(
+                      hintText: 'Pregunta sobre fugas, colonias o costos...',
+                      hintStyle: TextStyle(
+                        color: p.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
+                      filled: true,
+                      fillColor: p.surfaceContainer,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 11),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide(color: p.outline),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide(color: p.aquaAccent, width: 1.3),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                style: IconButton.styleFrom(
-                  backgroundColor: JaMapTokens.primary,
-                  foregroundColor: Colors.white,
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  style: IconButton.styleFrom(
+                    backgroundColor: p.primary,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _sending ? null : () => _send(),
+                  icon: const Icon(Icons.send_rounded, size: 19),
                 ),
-                onPressed: _sending ? null : () => _send(),
-                icon: const Icon(Icons.send_rounded, size: 19),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

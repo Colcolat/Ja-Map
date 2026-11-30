@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../perfil/screens/settings_screen.dart';
+import '../../../core/theme/jamap_tokens.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/server_unavailable_view.dart';
 import '../../../core/widgets/water_lottie_indicator.dart';
 import '../models/incidencia_resumen.dart';
@@ -35,15 +37,6 @@ class IncidenciasScreen extends StatefulWidget {
 }
 
 class _IncidenciasScreenState extends State<IncidenciasScreen> {
-  static const Color _pondBg = Color(0xFF061010);
-  static const Color _cardBg = Color(0xFF0B1C1C);
-  static const Color _borderIdle = Color(0xFF234D4B);
-  static const Color _accentAqua = Color(0xFF5EEAD4);
-  static const Color _accentJade = Color(0xFF0D9488);
-  static const Color _accentGold = Color(0xFFF59E0B);
-  static const Color _textLight = Color(0xFFE2E8F0);
-  static const Color _textMuted = Color(0xFF7FA6A4);
-
   static const List<({String? value, String label})> _categorias = [
     (value: null, label: 'Todas'),
     (value: 'FUGA_VIA_PUBLICA', label: 'Vía pública'),
@@ -226,278 +219,301 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _pondBg,
-      appBar: widget.embedded
-          ? null
-          : AppBar(
-        backgroundColor: const Color(0xFF0A1717),
-        foregroundColor: _textLight,
-        title: const Text(
-          '> Ja’Map · Incidencias',
-          style: TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: _accentAqua,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: _borderIdle),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar',
-            icon: const Icon(Icons.refresh_rounded, color: _accentAqua),
-            onPressed: _recargar,
-          ),
-          IconButton(
-            tooltip: 'Configuración',
-            icon: const Icon(Icons.settings_rounded, color: _accentAqua),
-            onPressed: _abrirConfiguracion,
-          ),
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            icon: const Icon(Icons.logout_rounded, color: _accentGold),
-            onPressed: _cerrarSesion,
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: _accentJade,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: _accentAqua, width: 1.2),
-        ),
-        onPressed: _abrirNuevoReporte,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text(
-          'Nuevo reporte',
-          style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.bold),
-        ),
-      ),
-      body: Column(
-        children: [
-          // Barra de búsqueda + chips de categoría
-          Container(
-            color: const Color(0xFF081414),
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _searchCtrl,
-                        onChanged: _onSearchChanged,
-                        style: const TextStyle(
-                          color: _textLight,
-                          fontFamily: 'monospace',
-                          fontSize: 13.5,
-                        ),
-                        cursorColor: _accentAqua,
-                        decoration: InputDecoration(
-                          hintText: _isListening
-                              ? 'Escuchando voz...'
-                              : 'Buscar por calle o colonia...',
-                          hintStyle: TextStyle(
-                            color: _isListening ? _accentAqua : _textMuted,
-                            fontFamily: 'monospace',
-                            fontSize: 13,
-                          ),
-                          prefixIcon: const Icon(
-                            Icons.search_rounded,
-                            color: _accentAqua,
-                            size: 20,
-                          ),
-                          suffixIcon: _searchCtrl.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(
-                                    Icons.close_rounded,
-                                    color: _textMuted,
-                                    size: 18,
-                                  ),
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    _searchDebounce?.cancel();
-                                    setState(() {
-                                      _searchQuery = '';
-                                      _incidenciasFuture = _cargarIncidencias();
-                                    });
-                                  },
-                                )
-                              : null,
-                          filled: true,
-                          fillColor: _cardBg,
-                          isDense: true,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 11),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: _isListening ? _accentAqua : _borderIdle,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: _accentAqua,
-                              width: 1.3,
-                            ),
-                          ),
-                        ),
-                      ),
+    return ValueListenableBuilder<bool>(
+      valueListenable: ThemeController.isLightMode,
+      builder: (context, isLight, _) {
+        final p = JaMapPalette.current(isLight);
+        return Scaffold(
+          backgroundColor: p.surface,
+          appBar: widget.embedded
+              ? null
+              : AppBar(
+                  backgroundColor: p.surfaceOverlay,
+                  foregroundColor: p.onSurface,
+                  title: Text(
+                    '> Ja’Map · Incidencias',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: p.aquaAccent,
                     ),
-                    const SizedBox(width: 8),
+                  ),
+                  bottom: PreferredSize(
+                    preferredSize: const Size.fromHeight(1),
+                    child: Container(height: 1, color: p.outline),
+                  ),
+                  actions: [
                     IconButton(
-                      tooltip: 'Búsqueda por voz',
-                      style: IconButton.styleFrom(
-                        backgroundColor: _isListening
-                            ? const Color(0xFFEA580C)
-                            : const Color(0xFF0D2B2A),
-                        foregroundColor:
-                            _isListening ? Colors.white : _accentAqua,
-                        shape: const CircleBorder(),
-                        side: BorderSide(
-                          color: _isListening
-                              ? const Color(0xFFEA580C)
-                              : _accentAqua.withValues(alpha: 0.75),
-                          width: 1.2,
+                      tooltip: 'Actualizar',
+                      icon: Icon(Icons.refresh_rounded, color: p.aquaAccent),
+                      onPressed: _recargar,
+                    ),
+                    IconButton(
+                      tooltip: 'Configuración',
+                      icon: Icon(Icons.settings_rounded, color: p.aquaAccent),
+                      onPressed: _abrirConfiguracion,
+                    ),
+                    IconButton(
+                      tooltip: 'Cerrar sesión',
+                      icon: Icon(Icons.logout_rounded, color: p.koiGold),
+                      onPressed: _cerrarSesion,
+                    ),
+                  ],
+                ),
+          floatingActionButton: FloatingActionButton.extended(
+            backgroundColor: p.primary,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: p.aquaAccent, width: 1.2),
+            ),
+            onPressed: _abrirNuevoReporte,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text(
+              'Nuevo reporte',
+              style: TextStyle(
+                  fontFamily: 'monospace', fontWeight: FontWeight.bold),
+            ),
+          ),
+          body: Column(
+            children: [
+              // Barra de búsqueda + micrófono + chips de categoría
+              Container(
+                color: p.surfaceOverlay,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _searchCtrl,
+                            onChanged: _onSearchChanged,
+                            style: TextStyle(
+                              color: p.onSurface,
+                              fontFamily: 'monospace',
+                              fontSize: 13.5,
+                            ),
+                            cursorColor: p.aquaAccent,
+                            decoration: InputDecoration(
+                              hintText: _isListening
+                                  ? 'Escuchando voz...'
+                                  : 'Buscar por calle o colonia...',
+                              hintStyle: TextStyle(
+                                color: _isListening
+                                    ? p.aquaAccent
+                                    : p.onSurfaceVariant,
+                                fontFamily: 'monospace',
+                                fontSize: 13,
+                              ),
+                              prefixIcon: Icon(
+                                Icons.search_rounded,
+                                color: p.aquaAccent,
+                                size: 20,
+                              ),
+                              suffixIcon: _searchCtrl.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: Icon(
+                                        Icons.close_rounded,
+                                        color: p.onSurfaceVariant,
+                                        size: 18,
+                                      ),
+                                      onPressed: () {
+                                        _searchCtrl.clear();
+                                        _searchDebounce?.cancel();
+                                        setState(() {
+                                          _searchQuery = '';
+                                          _incidenciasFuture =
+                                              _cargarIncidencias();
+                                        });
+                                      },
+                                    )
+                                  : null,
+                              filled: true,
+                              fillColor: p.surfaceContainer,
+                              isDense: true,
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 11),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color:
+                                      _isListening ? p.aquaAccent : p.outline,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color: p.aquaAccent,
+                                  width: 1.3,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      onPressed: _toggleVoiceSearch,
-                      icon: Icon(
-                        _isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
-                        size: 21,
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: 'Búsqueda por voz',
+                          style: IconButton.styleFrom(
+                            backgroundColor:
+                                _isListening ? p.alertOrange : p.aquaTint,
+                            foregroundColor:
+                                _isListening ? Colors.white : p.aquaAccent,
+                            shape: const CircleBorder(),
+                            side: BorderSide(
+                              color: _isListening
+                                  ? p.alertOrange
+                                  : p.aquaAccent.withValues(alpha: 0.75),
+                              width: 1.2,
+                            ),
+                          ),
+                          onPressed: _toggleVoiceSearch,
+                          icon: Icon(
+                            _isListening
+                                ? Icons.mic_rounded
+                                : Icons.mic_none_rounded,
+                            size: 21,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 36,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _categorias.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final cat = _categorias[index];
+                          final selected = _selectedTipo == cat.value;
+                          return ChoiceChip(
+                            label: Text(
+                              cat.label,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 12,
+                                fontWeight: selected
+                                    ? FontWeight.bold
+                                    : FontWeight.w500,
+                                color: selected
+                                    ? Colors.white
+                                    : p.onSurfaceVariant,
+                              ),
+                            ),
+                            selected: selected,
+                            selectedColor: p.primary,
+                            backgroundColor: p.surfaceContainer,
+                            side: BorderSide(
+                              color: selected ? p.aquaAccent : p.outline,
+                            ),
+                            showCheckmark: false,
+                            onSelected: (_) => _onSelectTipo(cat.value),
+                          );
+                        },
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 36,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _categorias.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final cat = _categorias[index];
-                      final selected = _selectedTipo == cat.value;
-                      return ChoiceChip(
-                        label: Text(
-                          cat.label,
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                            fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                            color: selected ? Colors.white : _textMuted,
-                          ),
+              ),
+
+              // Lista de tarjetas
+              Expanded(
+                child: FutureBuilder<List<IncidenciaResumen>>(
+                  future: _incidenciasFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: WaterLottieIndicator(
+                          label: 'Cargando reportes de Mérida...',
                         ),
-                        selected: selected,
-                        selectedColor: _accentJade,
-                        backgroundColor: _cardBg,
-                        side: BorderSide(
-                          color: selected ? _accentAqua : _borderIdle,
-                        ),
-                        showCheckmark: false,
-                        onSelected: (_) => _onSelectTipo(cat.value),
                       );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
+                    }
+                    if (snapshot.hasError) {
+                      return ServerUnavailableView(onRetry: _recargar);
+                    }
 
-          // Lista de tarjetas
-          Expanded(
-            child: FutureBuilder<List<IncidenciaResumen>>(
-              future: _incidenciasFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: WaterLottieIndicator(
-                      label: 'Cargando reportes de Mérida...',
-                    ),
-                  );
-                }
-                if (snapshot.hasError) {
-                  return ServerUnavailableView(onRetry: _recargar);
-                }
-
-                final incidencias = snapshot.data ?? const [];
-                if (incidencias.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const WaterLottieIndicator(
-                            size: 92,
-                            repeat: false,
-                            label:
-                                'No se encontraron incidencias con esos filtros.',
-                          ),
-                          if (_selectedTipo != null || _searchQuery.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            TextButton(
-                              onPressed: () {
-                                _searchCtrl.clear();
-                                setState(() {
-                                  _selectedTipo = null;
-                                  _searchQuery = '';
-                                  _incidenciasFuture = _cargarIncidencias();
-                                });
-                              },
-                              child: const Text(
-                                'Limpiar filtros',
-                                style: TextStyle(
-                                  fontFamily: 'monospace',
-                                  color: _accentAqua,
-                                ),
+                    final incidencias = snapshot.data ?? const [];
+                    if (incidencias.isEmpty) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const WaterLottieIndicator(
+                                size: 92,
+                                repeat: false,
+                                label:
+                                    'No se encontraron incidencias con esos filtros.',
                               ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                return RefreshIndicator(
-                  color: _accentAqua,
-                  backgroundColor: _cardBg,
-                  onRefresh: () async => _recargar(),
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 88),
-                    itemCount: incidencias.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 14),
-                    itemBuilder: (context, index) {
-                      final item = incidencias[index];
-                      return _IncidenciaCard(
-                        item: item,
-                        onTap: () => _abrirDetalle(item),
+                              if (_selectedTipo != null ||
+                                  _searchQuery.isNotEmpty) ...[
+                                const SizedBox(height: 12),
+                                TextButton(
+                                  onPressed: () {
+                                    _searchCtrl.clear();
+                                    setState(() {
+                                      _selectedTipo = null;
+                                      _searchQuery = '';
+                                      _incidenciasFuture = _cargarIncidencias();
+                                    });
+                                  },
+                                  child: Text(
+                                    'Limpiar filtros',
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      color: p.aquaAccent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       );
-                    },
-                  ),
-                );
-              },
-            ),
+                    }
+
+                    return RefreshIndicator(
+                      color: p.aquaAccent,
+                      backgroundColor: p.surfaceContainer,
+                      onRefresh: () async => _recargar(),
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 88),
+                        itemCount: incidencias.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 14),
+                        itemBuilder: (context, index) {
+                          final item = incidencias[index];
+                          return _IncidenciaCard(
+                            item: item,
+                            palette: p,
+                            onTap: () => _abrirDetalle(item),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
 class _IncidenciaCard extends StatelessWidget {
   final IncidenciaResumen item;
+  final JaMapPalette palette;
   final VoidCallback onTap;
 
-  const _IncidenciaCard({required this.item, required this.onTap});
+  const _IncidenciaCard({
+    required this.item,
+    required this.palette,
+    required this.onTap,
+  });
 
   Color _estadoColor(String estado) {
     switch (estado) {
@@ -516,16 +532,17 @@ class _IncidenciaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     final estadoColor = _estadoColor(item.estado);
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF0B1C1C),
+        color: p.surfaceContainer,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: item.esPrioridadAlta
-              ? const Color(0xFFEA580C).withValues(alpha: 0.65)
-              : const Color(0xFF234D4B),
+              ? p.alertOrange.withValues(alpha: 0.65)
+              : p.outline,
           width: item.esPrioridadAlta ? 1.3 : 1.0,
         ),
       ),
@@ -545,6 +562,8 @@ class _IncidenciaCard extends StatelessWidget {
                   Image.network(
                     item.imageUrl!,
                     fit: BoxFit.cover,
+                    cacheWidth: 720,
+                    gaplessPlayback: true,
                     loadingBuilder: (context, child, progress) {
                       if (progress == null) return child;
                       return Container(
@@ -631,9 +650,9 @@ class _IncidenciaCard extends StatelessWidget {
               children: [
                 Text(
                   item.tipoLabel,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'monospace',
-                    color: Color(0xFFE2E8F0),
+                    color: p.onSurface,
                     fontSize: 15.5,
                     fontWeight: FontWeight.bold,
                   ),
@@ -642,21 +661,21 @@ class _IncidenciaCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 1),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
                       child: Icon(
                         Icons.location_on_outlined,
                         size: 16,
-                        color: Color(0xFF5EEAD4),
+                        color: p.aquaAccent,
                       ),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         item.direccionFormateada,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'monospace',
-                          color: Color(0xFF94B8B6),
+                          color: p.onSurfaceVariant,
                           fontSize: 12.5,
                           height: 1.35,
                         ),
@@ -667,17 +686,17 @@ class _IncidenciaCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.groups_outlined,
                       size: 16,
-                      color: Color(0xFFF59E0B),
+                      color: p.koiGold,
                     ),
                     const SizedBox(width: 5),
                     Text(
                       '${item.totalReportes} ${item.totalReportes == 1 ? 'reporte' : 'reportes'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'monospace',
-                        color: Color(0xFFF59E0B),
+                        color: p.koiGold,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -686,9 +705,9 @@ class _IncidenciaCard extends StatelessWidget {
                     if (item.costoFormateado != null)
                       Text(
                         item.costoFormateado!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'monospace',
-                          color: Color(0xFF5EEAD4),
+                          color: p.aquaAccent,
                           fontSize: 12.5,
                           fontWeight: FontWeight.bold,
                         ),

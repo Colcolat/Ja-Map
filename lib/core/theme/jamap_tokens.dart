@@ -1,7 +1,93 @@
 import 'package:flutter/material.dart';
 
-/// Tokens oficiales del sistema de diseno "Ja'Map — Night Koi Hydro-Tech"
-/// exportado desde Google Stitch (ja_map_design_system.md).
+/// Paleta adaptable para Ja'Map (Modo Oscuro Night Koi y Modo Claro Dia en el Estanque).
+class JaMapPalette {
+  final bool isLight;
+  final Color surface;
+  final Color surfaceContainer;
+  final Color surfaceContainerHigh;
+  final Color surfaceOverlay;
+  final Color onSurface;
+  final Color onSurfaceVariant;
+  final Color outline;
+  final Color outlineSubtle;
+  final Color primary;
+  final Color aquaAccent;
+  final Color koiGold;
+  final Color alertOrange;
+  final Color infoBlue;
+  final Color closedGreen;
+  final Color aquaTint;
+  final Color goldTint;
+  final Color orangeTint;
+
+  const JaMapPalette({
+    required this.isLight,
+    required this.surface,
+    required this.surfaceContainer,
+    required this.surfaceContainerHigh,
+    required this.surfaceOverlay,
+    required this.onSurface,
+    required this.onSurfaceVariant,
+    required this.outline,
+    required this.outlineSubtle,
+    required this.primary,
+    required this.aquaAccent,
+    required this.koiGold,
+    required this.alertOrange,
+    required this.infoBlue,
+    required this.closedGreen,
+    required this.aquaTint,
+    required this.goldTint,
+    required this.orangeTint,
+  });
+
+  static const JaMapPalette dark = JaMapPalette(
+    isLight: false,
+    surface: Color(0xFF061010),
+    surfaceContainer: Color(0xFF0B1C1C),
+    surfaceContainerHigh: Color(0xFF102828),
+    surfaceOverlay: Color(0xFF081616),
+    onSurface: Color(0xFFE2E8F0),
+    onSurfaceVariant: Color(0xFF7FA6A4),
+    outline: Color(0xFF234D4B),
+    outlineSubtle: Color(0xFF163332),
+    primary: Color(0xFF0D9488),
+    aquaAccent: Color(0xFF5EEAD4),
+    koiGold: Color(0xFFF59E0B),
+    alertOrange: Color(0xFFEA580C),
+    infoBlue: Color(0xFF0284C7),
+    closedGreen: Color(0xFF16A34A),
+    aquaTint: Color(0xFF0D2B2A),
+    goldTint: Color(0xFF2A1E08),
+    orangeTint: Color(0xFF2C1308),
+  );
+
+  static const JaMapPalette light = JaMapPalette(
+    isLight: true,
+    surface: Color(0xFFF1F8F7),
+    surfaceContainer: Color(0xFFFFFFFF),
+    surfaceContainerHigh: Color(0xFFE6F3F1),
+    surfaceOverlay: Color(0xFFFFFFFF),
+    onSurface: Color(0xFF0D2625),
+    onSurfaceVariant: Color(0xFF4D7270),
+    outline: Color(0xFFC5DDD9),
+    outlineSubtle: Color(0xFFDFEEEC),
+    primary: Color(0xFF0D9488),
+    aquaAccent: Color(0xFF0F766E),
+    koiGold: Color(0xFFD97706),
+    alertOrange: Color(0xFFEA580C),
+    infoBlue: Color(0xFF0284C7),
+    closedGreen: Color(0xFF15803D),
+    aquaTint: Color(0xFFCCFBF1),
+    goldTint: Color(0xFFFEF3C7),
+    orangeTint: Color(0xFFFFEDD5),
+  );
+
+  static JaMapPalette current(bool isLight) => isLight ? light : dark;
+}
+
+/// Tokens estaticos base del sistema "Ja'Map — Night Koi Hydro-Tech".
 class JaMapTokens {
   JaMapTokens._();
 
