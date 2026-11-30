@@ -36,7 +36,7 @@ public class DataSeeder implements CommandLineRunner {
     private static final String UID_ADMIN_1 = "demo-admin-01";
 
     private static final String S3_BASE_URL =
-            "https://jamap-incidencias-merida-jj.s3.us-east-1.amazonaws.com";
+            "https://s3.us-east-1.amazonaws.com/jamap-incidencias-merida-jj";
 
     private final UsuarioRepository usuarioRepository;
     private final IncidenciaRepository incidenciaRepository;
@@ -63,9 +63,16 @@ public class DataSeeder implements CommandLineRunner {
         };
     }
 
+    private static boolean requiereMigracionS3(String url) {
+        return url == null
+                || url.isBlank()
+                || url.contains("placehold.co")
+                || url.contains("jamap-incidencias-merida-jj.s3.us-east-1.amazonaws.com");
+    }
+
     /**
-     * Reemplaza automaticamente cualquier URL placeholder previa en RDS/local
-     * por las imagenes reales hospedadas en Amazon S3.
+     * Reemplaza automaticamente cualquier URL placeholder o subdominio S3 previo
+     * por las imagenes reales en formato path-style de Amazon S3.
      */
     private void migrarPlaceholdersAS3() {
         List<Incidencia> todas = incidenciaRepository.findAll();
@@ -74,16 +81,16 @@ public class DataSeeder implements CommandLineRunner {
             String s3Url = s3ImageUrlFor(inc.getTipo());
             boolean modificada = false;
 
-            if (inc.getImageUrl() == null || inc.getImageUrl().contains("placehold.co")) {
+            if (requiereMigracionS3(inc.getImageUrl())) {
                 inc.setImageUrl(s3Url);
                 modificada = true;
             }
-            if (inc.getFotoEvidenciaUrl() != null && inc.getFotoEvidenciaUrl().contains("placehold.co")) {
+            if (inc.getFotoEvidenciaUrl() != null && requiereMigracionS3(inc.getFotoEvidenciaUrl())) {
                 inc.setFotoEvidenciaUrl(s3Url);
                 modificada = true;
             }
             for (Reporte rep : inc.getReportes()) {
-                if (rep.getFotoUrl() == null || rep.getFotoUrl().contains("placehold.co")) {
+                if (requiereMigracionS3(rep.getFotoUrl())) {
                     rep.setFotoUrl(s3Url);
                     modificada = true;
                 }
