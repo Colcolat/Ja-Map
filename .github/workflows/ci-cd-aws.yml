@@ -81,6 +81,7 @@ jobs:
           SPRING_DATASOURCE_USERNAME: ${{ secrets.SPRING_DATASOURCE_USERNAME }}
           SPRING_DATASOURCE_PASSWORD: ${{ secrets.SPRING_DATASOURCE_PASSWORD }}
           APP_SEED_ENABLED: ${{ secrets.APP_SEED_ENABLED }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh
@@ -100,12 +101,14 @@ jobs:
             "$SPRING_DATASOURCE_URL" \
             "$SPRING_DATASOURCE_USERNAME" \
             "$SPRING_DATASOURCE_PASSWORD" \
-            "${APP_SEED_ENABLED:-true}" << 'EOF'
+            "${APP_SEED_ENABLED:-true}" \
+            "${GEMINI_API_KEY:-}" << 'EOF'
           set -euo pipefail
           DB_URL="$1"
           DB_USER="$2"
           DB_PASS="$3"
           SEED_ENABLED="$4"
+          GEMINI_KEY="${5:-}"
 
           cd ~/jamap-deploy
           docker build -f Dockerfile.runtime -t jamap-api:latest .
@@ -118,6 +121,7 @@ jobs:
             -e SPRING_DATASOURCE_USERNAME="$DB_USER" \
             -e SPRING_DATASOURCE_PASSWORD="$DB_PASS" \
             -e APP_SEED_ENABLED="$SEED_ENABLED" \
+            -e GEMINI_API_KEY="$GEMINI_KEY" \
             jamap-api:latest
 
           echo "Waiting for Spring Boot health check..."
