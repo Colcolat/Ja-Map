@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import '../../incidencias/screens/incidencias_screen.dart';
+import '../../home/screens/home_shell_screen.dart';
 import '../utils/auth_validators.dart';
 import '../widgets/koi_pond_login_widget.dart';
 import 'sign_up_screen.dart';
@@ -146,7 +146,7 @@ class _LoginScreenState extends State<LoginScreen>
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: widget.homeBuilder ?? (_) => const IncidenciasScreen(),
+          builder: widget.homeBuilder ?? (_) => const HomeShellScreen(),
         ),
       );
     } catch (_) {
@@ -194,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen>
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: widget.homeBuilder ?? (_) => const IncidenciasScreen(),
+          builder: widget.homeBuilder ?? (_) => const HomeShellScreen(),
         ),
       );
     } catch (_) {

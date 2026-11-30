@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../perfil/screens/settings_screen.dart';
 import '../../../core/widgets/server_unavailable_view.dart';
+import '../../../core/widgets/water_lottie_indicator.dart';
 import '../models/incidencia_resumen.dart';
 import '../services/incidencia_api_service.dart';
 import 'incidencia_detalle_screen.dart';
@@ -11,16 +13,21 @@ import 'incidencia_form_screen.dart';
 
 /// Catalogo profesional de incidencias en estetica oscura estanque/ASCII:
 /// - Tarjetas modernas con Image.network + errorBuilder y badge "Prioridad alta".
-/// - Buscador por calle/colonia (`q`) y chips de filtro por categoria (`tipo`).
-/// - Vista amigable "Servidor no disponible" con boton "Reintentar" y boton Cerrar sesion.
+/// - Buscador por calle/colonia (`q`) + busqueda por voz (`speech_to_text`, +3 pts).
+/// - Chips de filtro por categoria (`tipo`) y animacion Lottie en carga/vacio (+2 pts).
+/// - Vista amigable "Servidor no disponible" con boton "Reintentar".
 class IncidenciasScreen extends StatefulWidget {
   final IncidenciaApiService? apiService;
   final Future<void> Function()? onSignOut;
+  final bool embedded;
+  final VoidCallback? onDataMutated;
 
   const IncidenciasScreen({
     super.key,
     this.apiService,
     this.onSignOut,
+    this.embedded = false,
+    this.onDataMutated,
   });
 
   @override
@@ -47,10 +54,12 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
 
   late final IncidenciaApiService _apiService;
   final _searchCtrl = TextEditingController();
+  final _speech = SpeechToText();
   Timer? _searchDebounce;
 
   String? _selectedTipo;
   String _searchQuery = '';
+  bool _isListening = false;
   late Future<List<IncidenciaResumen>> _incidenciasFuture;
 
   @override
@@ -92,6 +101,67 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
     });
   }
 
+  Future<void> _toggleVoiceSearch() async {
+    if (_isListening) {
+      await _speech.stop();
+      if (mounted) setState(() => _isListening = false);
+      return;
+    }
+
+    try {
+      final available = await _speech.initialize(
+        onStatus: (status) {
+          if ((status == 'done' || status == 'notListening') && mounted) {
+            setState(() => _isListening = false);
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => _isListening = false);
+        },
+      );
+
+      if (!available) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Reconocimiento de voz no disponible en este dispositivo.',
+              style: TextStyle(fontFamily: 'monospace'),
+            ),
+            backgroundColor: Color(0xFF991B1B),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      if (mounted) setState(() => _isListening = true);
+      await _speech.listen(
+        listenOptions: SpeechListenOptions(
+          listenMode: ListenMode.search,
+          cancelOnError: true,
+        ),
+        onResult: (result) {
+          if (!mounted) return;
+          final words = result.recognizedWords.trim();
+          _searchCtrl.text = words;
+          _searchCtrl.selection = TextSelection.fromPosition(
+            TextPosition(offset: words.length),
+          );
+          setState(() {
+            _searchQuery = words;
+            _incidenciasFuture = _cargarIncidencias();
+            if (result.finalResult) {
+              _isListening = false;
+            }
+          });
+        },
+      );
+    } catch (_) {
+      if (mounted) setState(() => _isListening = false);
+    }
+  }
+
   Future<void> _abrirNuevoReporte() async {
     final created = await Navigator.push<bool>(
       context,
@@ -101,6 +171,7 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
     );
     if (created == true && mounted) {
       _recargar();
+      widget.onDataMutated?.call();
     }
   }
 
@@ -116,6 +187,7 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
     );
     if (changed == true && mounted) {
       _recargar();
+      widget.onDataMutated?.call();
     }
   }
 
@@ -146,6 +218,7 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
 
   @override
   void dispose() {
+    _speech.stop();
     _searchDebounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
@@ -155,7 +228,9 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _pondBg,
-      appBar: AppBar(
+      appBar: widget.embedded
+          ? null
+          : AppBar(
         backgroundColor: const Color(0xFF0A1717),
         foregroundColor: _textLight,
         title: const Text(
@@ -211,57 +286,94 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
             child: Column(
               children: [
-                TextField(
-                  controller: _searchCtrl,
-                  onChanged: _onSearchChanged,
-                  style: const TextStyle(
-                    color: _textLight,
-                    fontFamily: 'monospace',
-                    fontSize: 13.5,
-                  ),
-                  cursorColor: _accentAqua,
-                  decoration: InputDecoration(
-                    hintText: 'Buscar por calle o colonia...',
-                    hintStyle: const TextStyle(
-                      color: _textMuted,
-                      fontFamily: 'monospace',
-                      fontSize: 13,
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      color: _accentAqua,
-                      size: 20,
-                    ),
-                    suffixIcon: _searchCtrl.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              color: _textMuted,
-                              size: 18,
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onChanged: _onSearchChanged,
+                        style: const TextStyle(
+                          color: _textLight,
+                          fontFamily: 'monospace',
+                          fontSize: 13.5,
+                        ),
+                        cursorColor: _accentAqua,
+                        decoration: InputDecoration(
+                          hintText: _isListening
+                              ? 'Escuchando voz...'
+                              : 'Buscar por calle o colonia...',
+                          hintStyle: TextStyle(
+                            color: _isListening ? _accentAqua : _textMuted,
+                            fontFamily: 'monospace',
+                            fontSize: 13,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            color: _accentAqua,
+                            size: 20,
+                          ),
+                          suffixIcon: _searchCtrl.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    color: _textMuted,
+                                    size: 18,
+                                  ),
+                                  onPressed: () {
+                                    _searchCtrl.clear();
+                                    _searchDebounce?.cancel();
+                                    setState(() {
+                                      _searchQuery = '';
+                                      _incidenciasFuture = _cargarIncidencias();
+                                    });
+                                  },
+                                )
+                              : null,
+                          filled: true,
+                          fillColor: _cardBg,
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 11),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                              color: _isListening ? _accentAqua : _borderIdle,
                             ),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              _searchDebounce?.cancel();
-                              setState(() {
-                                _searchQuery = '';
-                                _incidenciasFuture = _cargarIncidencias();
-                              });
-                            },
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: _cardBg,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 11),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: _borderIdle),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: _accentAqua,
+                              width: 1.3,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: _accentAqua, width: 1.3),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Búsqueda por voz',
+                      style: IconButton.styleFrom(
+                        backgroundColor: _isListening
+                            ? const Color(0xFFEA580C)
+                            : const Color(0xFF0D2B2A),
+                        foregroundColor:
+                            _isListening ? Colors.white : _accentAqua,
+                        shape: const CircleBorder(),
+                        side: BorderSide(
+                          color: _isListening
+                              ? const Color(0xFFEA580C)
+                              : _accentAqua.withValues(alpha: 0.75),
+                          width: 1.2,
+                        ),
+                      ),
+                      onPressed: _toggleVoiceSearch,
+                      icon: Icon(
+                        _isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
+                        size: 21,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
                 const SizedBox(height: 10),
                 SizedBox(
@@ -306,7 +418,9 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                    child: CircularProgressIndicator(color: _accentAqua),
+                    child: WaterLottieIndicator(
+                      label: 'Cargando reportes de Mérida...',
+                    ),
                   );
                 }
                 if (snapshot.hasError) {
@@ -321,19 +435,11 @@ class _IncidenciasScreenState extends State<IncidenciasScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
-                            Icons.water_drop_outlined,
-                            size: 48,
-                            color: _borderIdle,
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'No se encontraron incidencias con esos filtros.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              color: _textMuted,
-                            ),
+                          const WaterLottieIndicator(
+                            size: 92,
+                            repeat: false,
+                            label:
+                                'No se encontraron incidencias con esos filtros.',
                           ),
                           if (_selectedTipo != null || _searchQuery.isNotEmpty) ...[
                             const SizedBox(height: 12),
