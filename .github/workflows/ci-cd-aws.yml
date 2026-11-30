@@ -71,53 +71,65 @@ jobs:
           name: jamap-jar
           path: deploy_bundle
 
-      - name: Copy JAR and Dockerfile to AWS EC2
+      - name: Copy JAR and restart Docker container on AWS EC2
         if: steps.check_secrets.outputs.configured == 'true'
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          source: "deploy_bundle/*"
-          strip_components: 1
-          target: "~/jamap-deploy"
-
-      - name: Restart Docker container on AWS EC2
-        if: steps.check_secrets.outputs.configured == 'true'
-        uses: appleboy/ssh-action@v1.2.0
         env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
           SPRING_DATASOURCE_URL: ${{ secrets.SPRING_DATASOURCE_URL }}
           SPRING_DATASOURCE_USERNAME: ${{ secrets.SPRING_DATASOURCE_USERNAME }}
           SPRING_DATASOURCE_PASSWORD: ${{ secrets.SPRING_DATASOURCE_PASSWORD }}
           APP_SEED_ENABLED: ${{ secrets.APP_SEED_ENABLED }}
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          envs: SPRING_DATASOURCE_URL,SPRING_DATASOURCE_USERNAME,SPRING_DATASOURCE_PASSWORD,APP_SEED_ENABLED
-          script: |
-            set -e
-            cd ~/jamap-deploy
-            docker build -f Dockerfile.runtime -t jamap-api:latest .
-            docker rm -f jamap-api || true
-            docker run -d \
-              --name jamap-api \
-              --restart unless-stopped \
-              -p 8090:8090 \
-              -e SPRING_DATASOURCE_URL="$SPRING_DATASOURCE_URL" \
-              -e SPRING_DATASOURCE_USERNAME="$SPRING_DATASOURCE_USERNAME" \
-              -e SPRING_DATASOURCE_PASSWORD="$SPRING_DATASOURCE_PASSWORD" \
-              -e APP_SEED_ENABLED="${APP_SEED_ENABLED:-true}" \
-              jamap-api:latest
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/ec2_key.pem
+          chmod 600 ~/.ssh/ec2_key.pem
 
-            echo "Waiting for Spring Boot health check..."
-            for i in $(seq 1 30); do
-              if curl -sf http://localhost:8090/api/health; then
-                echo ""
-                echo "Ja'Map backend deployed and healthy!"
-                exit 0
-              fi
-              sleep 2
-            done
-            docker logs --tail 60 jamap-api
-            exit 1
+          SSH_OPTS="-i ~/.ssh/ec2_key.pem -o StrictHostKeyChecking=no -o ConnectTimeout=20 -o ServerAliveInterval=15"
+
+          echo "Creating ~/jamap-deploy on EC2..."
+          ssh $SSH_OPTS "${EC2_USER}@${EC2_HOST}" "mkdir -p ~/jamap-deploy"
+
+          echo "Uploading app.jar and Dockerfile.runtime via native scp..."
+          scp $SSH_OPTS deploy_bundle/app.jar deploy_bundle/Dockerfile.runtime "${EC2_USER}@${EC2_HOST}:~/jamap-deploy/"
+
+          echo "Building lightweight JRE image and restarting container..."
+          ssh $SSH_OPTS "${EC2_USER}@${EC2_HOST}" bash -s -- \
+            "$SPRING_DATASOURCE_URL" \
+            "$SPRING_DATASOURCE_USERNAME" \
+            "$SPRING_DATASOURCE_PASSWORD" \
+            "${APP_SEED_ENABLED:-true}" << 'EOF'
+          set -euo pipefail
+          DB_URL="$1"
+          DB_USER="$2"
+          DB_PASS="$3"
+          SEED_ENABLED="$4"
+
+          cd ~/jamap-deploy
+          docker build -f Dockerfile.runtime -t jamap-api:latest .
+          docker rm -f jamap-api || true
+          docker run -d \
+            --name jamap-api \
+            --restart unless-stopped \
+            -p 8090:8090 \
+            -e SPRING_DATASOURCE_URL="$DB_URL" \
+            -e SPRING_DATASOURCE_USERNAME="$DB_USER" \
+            -e SPRING_DATASOURCE_PASSWORD="$DB_PASS" \
+            -e APP_SEED_ENABLED="$SEED_ENABLED" \
+            jamap-api:latest
+
+          echo "Waiting for Spring Boot health check..."
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8090/api/health; then
+              echo ""
+              echo "Ja'Map backend deployed and healthy!"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Health check timed out. Last container logs:"
+          docker logs --tail 60 jamap-api
+          exit 1
+          EOF
