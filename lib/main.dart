@@ -7,14 +7,14 @@ import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (Firebase.apps.isEmpty) {
-    try {
-      await Firebase.initializeApp(
-        options: kIsWeb ? firebaseOptions : null,
-      );
-    } on FirebaseException catch (e) {
-      if (e.code != 'duplicate-app') rethrow;
+  try {
+    if (kIsWeb) {
+      await Firebase.initializeApp(options: firebaseOptions);
+    } else if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp();
     }
+  } catch (_) {
+    // Si [DEFAULT] ya fue inicializado por google-services.json, continuar
   }
   runApp(const JaMapApp());
 }

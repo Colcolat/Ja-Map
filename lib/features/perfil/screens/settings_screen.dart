@@ -61,6 +61,7 @@ class UserProfileData {
 
   String get proveedorLabel {
     if (providerIds.contains('google.com')) return 'Google';
+    if (providerIds.contains('microsoft.com')) return 'Microsoft';
     if (providerIds.contains('password')) return 'Correo y contraseña';
     return 'Firebase Auth';
   }

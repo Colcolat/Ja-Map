@@ -168,4 +168,36 @@ void main() {
 
     expect(find.byTooltip('Configuración'), findsOneWidget);
   });
+
+  testWidgets(
+      'LoginScreen: Continuar con Microsoft dispara salto del Koi y navega con pushReplacement',
+      (tester) async {
+    bool microsoftCalled = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          successDelay: const Duration(milliseconds: 50),
+          onMicrosoftSignIn: () async {
+            microsoftCalled = true;
+          },
+          homeBuilder: (_) => const Scaffold(body: Text('HOME_MICROSOFT_OK')),
+        ),
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 1600));
+
+    final msBtn = find.text('Continuar con Microsoft');
+    expect(msBtn, findsOneWidget);
+    await tester.ensureVisible(msBtn);
+    await tester.tap(msBtn);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+
+    expect(microsoftCalled, isTrue);
+    expect(find.text('HOME_MICROSOFT_OK'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+  });
 }

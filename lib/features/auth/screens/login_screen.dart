@@ -18,6 +18,7 @@ import 'sign_up_screen.dart';
 class LoginScreen extends StatefulWidget {
   final Future<void> Function(String email, String password)? onSignIn;
   final Future<void> Function()? onGoogleSignIn;
+  final Future<void> Function()? onMicrosoftSignIn;
   final Future<void> Function(String email)? onSendPasswordReset;
   final WidgetBuilder? homeBuilder;
   final Duration successDelay;
@@ -26,6 +27,7 @@ class LoginScreen extends StatefulWidget {
     super.key,
     this.onSignIn,
     this.onGoogleSignIn,
+    this.onMicrosoftSignIn,
     this.onSendPasswordReset,
     this.homeBuilder,
     this.successDelay = const Duration(milliseconds: 1650),
@@ -207,6 +209,64 @@ class _LoginScreenState extends State<LoginScreen>
           SnackBar(
             content: const Text(
               'No se pudo iniciar sesión con Google',
+              style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600),
+            ),
+            backgroundColor: const Color(0xFF991B1B),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: const BorderSide(color: Color(0xFFF87171)),
+            ),
+          ),
+        );
+    }
+  }
+
+  Future<void> _onMicrosoftLogin() async {
+    FocusScope.of(context).unfocus();
+    _typingDebounce?.cancel();
+    _koiController.setChecking(false);
+    _koiController.setHiding(false);
+
+    setState(() => _isLoading = true);
+
+    try {
+      if (widget.onMicrosoftSignIn != null) {
+        await widget.onMicrosoftSignIn!();
+      } else {
+        final msProvider = OAuthProvider('microsoft.com')
+          ..addScope('email')
+          ..setCustomParameters({'prompt': 'select_account'});
+        if (kIsWeb) {
+          await FirebaseAuth.instance.signInWithPopup(msProvider);
+        } else {
+          await FirebaseAuth.instance.signInWithProvider(msProvider);
+        }
+      }
+
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      // Celebracion con el mismo salto del Koi al autenticarse con Microsoft
+      _koiController.trigSuccess();
+      await Future.delayed(widget.successDelay);
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: widget.homeBuilder ?? (_) => const HomeShellScreen(),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _koiController.trigFail();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(
+              'No se pudo iniciar sesión con Microsoft',
               style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600),
             ),
             backgroundColor: const Color(0xFF991B1B),
@@ -616,6 +676,44 @@ class _LoginScreenState extends State<LoginScreen>
                                 SizedBox(width: 10),
                                 Text(
                                   'Continuar con Google',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    color: _textLight,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 46,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: _cardBg,
+                              foregroundColor: _textLight,
+                              side: const BorderSide(
+                                color: _borderIdle,
+                                width: 1.2,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            onPressed: _isLoading ? null : _onMicrosoftLogin,
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.window_rounded,
+                                  color: _accentAqua,
+                                  size: 19,
+                                ),
+                                SizedBox(width: 9),
+                                Text(
+                                  'Continuar con Microsoft',
                                   style: TextStyle(
                                     fontFamily: 'monospace',
                                     color: _textLight,
